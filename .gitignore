@@ -1,0 +1,27 @@
+# dependencies and build output
+node_modules/
+dist/
+.astro/
+
+# local settings (may hold a private endpoint)
+.env
+.env.*
+!.env.example
+
+# local test output and data
+screenshots/
+mock-signups.csv
+test-results/
+playwright-report/
+blob-report/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Local design-tool files
+.impeccable/
+
+# Internal, kept on disk only
+CLAUDE.md
+private/

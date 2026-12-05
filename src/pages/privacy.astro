@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import { CONTACT_EMAIL } from '../config.ts';
+import { aroundEmail, t } from '../content/index.ts';
+---
+
+<Base title={t.meta.privacyTitle} path="/privacy/">
+  <article class="page">
+    <div class="container">
+      <span class="gold-line" aria-hidden="true"></span>
+      <h1>{t.privacy.title}</h1>
+      <ul class="privacy-list">
+        {
+          t.privacy.items.map((item) => {
+            const [before, after] = aroundEmail(item.text);
+            const hasEmail = item.text.includes('{email}');
+            return (
+              <li>
+                {item.label && <strong>{item.label}</strong>}
+                {item.label && ' '}
+                {hasEmail ? (
+                  <>
+                    {before}
+                    <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+                    {after}
+                  </>
+                ) : (
+                  item.text
+                )}
+              </li>
+            );
+          })
+        }
+      </ul>
+      <p class="privacy-updated">{t.privacy.lastUpdated}</p>
+    </div>
+  </article>
+</Base>

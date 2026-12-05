@@ -1,0 +1,13 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import Points from '../components/Points.astro';
+import SignupForm from '../components/SignupForm.astro';
+import { t } from '../content/index.ts';
+---
+
+<Base title={t.meta.homeTitle} path="/">
+  <Hero />
+  <Points />
+  <SignupForm />
+</Base>

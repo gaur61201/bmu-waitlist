@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#0B0B0D"/>
+  <text x="32.5" y="40" text-anchor="middle" fill="#E3B54F" font-family="Arial, Helvetica, sans-serif"
+    font-weight="700" font-size="21" letter-spacing="0.5">BMU</text>
+</svg>

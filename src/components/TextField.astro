@@ -1,0 +1,34 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { t } from '../content/index.ts';
+
+interface Props {
+  name: string;
+  label: string;
+  error: string;
+  type?: 'text' | 'email' | 'tel';
+  optional?: boolean;
+  /** Only shown for this role. */
+  forRole?: 'founder' | 'investor';
+  hidden?: boolean;
+  input?: HTMLAttributes<'input'>;
+}
+
+const { name, label, error, type = 'text', optional = false, forRole, hidden = false, input = {} } = Astro.props;
+---
+
+<div class="field" data-field={name} data-for-role={forRole} hidden={hidden}>
+  <label class="field__label" for={name}>
+    {label}
+    {
+      optional && (
+        <>
+          {' '}
+          <span class="field__optional">{t.form.optional}</span>
+        </>
+      )
+    }
+  </label>
+  <input class="input" id={name} name={name} type={type} required={!optional} {...input} />
+  <p class="field__error" id={`${name}-error`} hidden>{error}</p>
+</div>

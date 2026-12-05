@@ -1,0 +1,16 @@
+---
+import { t } from '../content/index.ts';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container">
+    <span class="gold-line" aria-hidden="true"></span>
+    <h1 id="hero-title">{t.hero.title}</h1>
+    <p class="hero__sub">{t.hero.sub}</p>
+    <div class="hero__actions">
+      <a class="btn btn--primary" href="#join" data-pick-role="founder">{t.hero.founderCta}</a>
+      <a class="btn btn--secondary" href="#join" data-pick-role="investor">{t.hero.investorCta}</a>
+    </div>
+    <p class="hero__note">{t.hero.note}</p>
+  </div>
+</section>

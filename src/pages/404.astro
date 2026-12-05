@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+import { t } from '../content/index.ts';
+---
+
+<Base title={t.meta.notFoundTitle}>
+  <section class="page">
+    <div class="container">
+      <span class="gold-line" aria-hidden="true"></span>
+      <h1>{t.notFound.title}</h1>
+      <p class="not-found__back">
+        <a class="btn btn--secondary" href="/">{t.notFound.back}</a>
+      </p>
+    </div>
+  </section>
+</Base>

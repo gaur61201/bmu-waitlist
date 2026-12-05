@@ -1,0 +1,186 @@
+---
+import { CONTACT_EMAIL } from '../config.ts';
+import { aroundEmail, t } from '../content/index.ts';
+import { INVESTOR_TYPES, LIMITS, SECTORS, STAGES } from '../lib/validate.ts';
+import TextField from './TextField.astro';
+
+const f = t.form;
+const e = t.errors;
+const [noscriptBefore, noscriptAfter] = aroundEmail(f.noscript);
+const [sendBefore, sendAfter] = aroundEmail(e.send);
+const shareHref = `https://wa.me/?text=${encodeURIComponent(t.success.shareText)}`;
+---
+
+<section id="join" class="join" aria-labelledby="join-title">
+  <div class="container container--form">
+    <div data-form-wrap>
+      <h2 id="join-title">{f.title}</h2>
+      <p class="join__lead">{f.lead}</p>
+
+      <noscript>
+        <p class="notice">
+          {noscriptBefore}<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{noscriptAfter}
+        </p>
+      </noscript>
+
+      <form
+        id="signup"
+        class="form"
+        method="post"
+        novalidate
+        data-needs-js
+        data-label-founder={f.submit.founder}
+        data-label-investor={f.submit.investor}
+        data-label-sending={f.sending}
+      >
+        <div class="role-switch" role="group" aria-label={f.roleGroupLabel}>
+          <button type="button" class="role-switch__btn" data-role="founder" aria-pressed="true">
+            {f.roles.founder}
+          </button>
+          <button type="button" class="role-switch__btn" data-role="investor" aria-pressed="false">
+            {f.roles.investor}
+          </button>
+        </div>
+        <input type="hidden" name="role" value="founder" />
+
+        <TextField
+          name="full_name"
+          label={f.labels.full_name}
+          error={e.full_name}
+          input={{ autocomplete: 'name', autocapitalize: 'words', maxlength: LIMITS.full_name[1] }}
+        />
+
+        <TextField
+          name="business_name"
+          label={f.labels.business_name}
+          error={e.business_name}
+          forRole="founder"
+          input={{ autocomplete: 'organization', maxlength: LIMITS.business_name[1] }}
+        />
+
+        <TextField
+          name="email"
+          type="email"
+          label={f.labels.email}
+          error={e.email}
+          input={{
+            autocomplete: 'email',
+            inputmode: 'email',
+            autocapitalize: 'off',
+            spellcheck: false,
+            maxlength: LIMITS.email,
+          }}
+        />
+
+        <TextField
+          name="whatsapp"
+          type="tel"
+          label={f.labels.whatsapp}
+          error={e.whatsapp}
+          optional
+          input={{
+            autocomplete: 'tel',
+            inputmode: 'tel',
+            placeholder: f.whatsappPlaceholder,
+            maxlength: LIMITS.whatsapp,
+          }}
+        />
+
+        <fieldset class="field" data-field="stage" data-for-role="founder">
+          <legend class="field__label">{f.labels.stage}</legend>
+          <div class="choices">
+            {
+              STAGES.map((value) => (
+                <label class="choice">
+                  <input class="choice__input" type="radio" name="stage" value={value} required />
+                  <span class="choice__card">{f.stages[value]}</span>
+                </label>
+              ))
+            }
+          </div>
+          <p class="field__error" id="stage-error" hidden>{e.choose}</p>
+        </fieldset>
+
+        <div class="field" data-field="sector" data-for-role="founder">
+          <label class="field__label" for="sector">{f.labels.sector}</label>
+          <select class="input select" id="sector" name="sector" required>
+            <option value="">{f.sectorPlaceholder}</option>
+            {SECTORS.map((value) => <option value={value}>{f.sectors[value]}</option>)}
+          </select>
+          <p class="field__error" id="sector-error" hidden>{e.choose}</p>
+        </div>
+
+        <TextField
+          name="sector_other"
+          label={f.labels.sector_other}
+          error={e.sector_other}
+          hidden
+          input={{ maxlength: LIMITS.sector_other }}
+        />
+
+        <fieldset class="field" data-field="investor_type" data-for-role="investor" hidden>
+          <legend class="field__label">{f.labels.investor_type}</legend>
+          <div class="choices choices--grid">
+            {
+              INVESTOR_TYPES.map((value) => (
+                <label class="choice">
+                  <input class="choice__input" type="radio" name="investor_type" value={value} required />
+                  <span class="choice__card">{f.investorTypes[value]}</span>
+                </label>
+              ))
+            }
+          </div>
+          <p class="field__error" id="investor_type-error" hidden>{e.choose}</p>
+        </fieldset>
+
+        {/* Spam trap. Its name, id and label give browser autofill nothing to match; its value is sent as company_website. */}
+        <div class="hp" aria-hidden="true">
+          <label for="hp_ref">{f.honeypotLabel}</label>
+          <input id="hp_ref" name="hp_ref" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <p class="form__consent">
+          {f.consent}{' '}<a href="/privacy/">{f.privacyLink}</a>
+        </p>
+
+        <div class="form__alert" role="alert" data-send-error></div>
+        <template data-send-error-template>
+          {sendBefore}<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{sendAfter}
+        </template>
+
+        <button type="submit" class="btn btn--primary form__submit">{f.submit.founder}</button>
+      </form>
+    </div>
+
+    <div aria-live="polite" data-success-region>
+      <div class="success" data-success hidden>
+        <svg
+          class="success__icon"
+          viewBox="0 0 56 56"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="28" cy="28" r="27"></circle>
+          <path d="m18.5 28.5 6.5 6.5 12.5-13.5"></path>
+        </svg>
+        <h2 tabindex="-1" data-success-title>{t.success.title}</h2>
+        <p class="success__body">{t.success.body}</p>
+        <div class="success__share">
+          <p>{t.success.shareLead}</p>
+          <a class="btn btn--secondary" href={shareHref} target="_blank" rel="noopener noreferrer">
+            {t.success.shareButton}<span class="sr-only">{' '}{t.a11y.opensWhatsApp}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../scripts/signup.ts';
+</script>

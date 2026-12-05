@@ -1,0 +1,4 @@
+# Crawlers may read every page so they can see the noindex tag.
+# No sitemap while indexing is off.
+User-agent: *
+Allow: /

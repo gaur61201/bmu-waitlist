@@ -1,0 +1,11 @@
+---
+import { SITE_NAME } from '../config.ts';
+import { t } from '../content/index.ts';
+---
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="wordmark" href="/">{SITE_NAME}</a>
+    <p class="site-header__tag">{t.header.tagline}</p>
+  </div>
+</header>

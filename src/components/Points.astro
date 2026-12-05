@@ -1,0 +1,37 @@
+---
+import { t } from '../content/index.ts';
+
+// Small gold stroke icons (24 × 24 grid, drawn with currentColor).
+const icons: Record<string, string> = {
+  video: '<rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="M16 10.5 21 7.5v9l-5-3"/>',
+  verified: '<path d="M12 3 19 6v5.2c0 4.3-2.9 8-7 9.8-4.1-1.8-7-5.5-7-9.8V6l7-3Z"/><path d="m8.8 12.2 2.3 2.3 4.3-4.6"/>',
+  private: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 14.5v2"/>',
+};
+---
+
+<section class="points">
+  <div class="container">
+    <ul class="points__list" role="list">
+      {
+        t.points.map((point) => (
+          <li class="point">
+            <svg
+              class="point__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+              set:html={icons[point.icon]}
+            />
+            <h2>{point.title}</h2>
+            <p>{point.body}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
