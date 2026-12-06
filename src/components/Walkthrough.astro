@@ -2,28 +2,111 @@
 import { t } from '../content/index.ts';
 
 // The walkthrough video: the one approved place where the site shows the app.
-// Captions are burned in, so it also works with the sound off.
+// Captions are burned in, so it works with the sound off.
+// Without JavaScript the browser's own controls show. With it, src/scripts/walkthrough.ts removes
+// them, shows the two buttons below and plays the video muted while it is on screen.
 const VIDEO_SRC = '/video/walkthrough.mp4';
 const POSTER_SRC = '/video/walkthrough-poster.jpg';
+const w = t.walkthrough;
 ---
 
 <section class="walkthrough" aria-labelledby="walkthrough-title">
   <div class="container">
     <div class="walkthrough__inner">
-      <h2 id="walkthrough-title">{t.walkthrough.title}</h2>
-      <p class="walkthrough__note">{t.walkthrough.note}</p>
-      {/* No autoplay and preload="none": nothing downloads until someone presses play. */}
-      <video
-        class="walkthrough__video"
-        src={VIDEO_SRC}
-        poster={POSTER_SRC}
-        controls
-        playsinline
-        preload="none"
-        width="1080"
-        height="1920"
-        aria-label={t.walkthrough.videoLabel}
-      ></video>
+      <h2 id="walkthrough-title">{w.title}</h2>
+      <p class="walkthrough__note">{w.note}</p>
+      <div
+        class="walkthrough__player"
+        data-walkthrough
+        data-label-play={w.play}
+        data-label-pause={w.pause}
+        data-label-replay={w.replay}
+        data-label-tap-for-sound={w.tapForSound}
+        data-label-mute={w.mute}
+      >
+        {/* preload="none": nothing downloads until it plays. */}
+        <video
+          class="walkthrough__video"
+          src={VIDEO_SRC}
+          poster={POSTER_SRC}
+          controls
+          controlslist="nodownload noplaybackrate noremoteplayback"
+          disablepictureinpicture
+          disableremoteplayback
+          playsinline
+          preload="none"
+          width="1080"
+          height="1920"
+          aria-label={w.videoLabel}
+        ></video>
+        <div class="walkthrough__controls" data-video-controls hidden>
+          <button type="button" class="video-play" data-video-play aria-label={w.play}>
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M8.5 5.8v12.4c0 .8.9 1.3 1.6.9l9.6-6.2c.6-.4.6-1.3 0-1.7l-9.6-6.2c-.7-.5-1.6 0-1.6.8Z"></path>
+            </svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="6.5" y="5.5" width="4" height="13" rx="1.2"></rect>
+              <rect x="13.5" y="5.5" width="4" height="13" rx="1.2"></rect>
+            </svg>
+            <svg
+              class="icon-replay"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"></path>
+              <path d="M4.5 4.5v4h4"></path>
+            </svg>
+          </button>
+
+          <button type="button" class="video-sound" data-video-sound aria-label={w.tapForSound}>
+            <svg
+              class="icon-sound-off"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M11 5.5 6.8 9H4v6h2.8l4.2 3.5v-13Z"></path>
+              <path d="m15.5 9.5 5 5m0-5-5 5"></path>
+            </svg>
+            <svg
+              class="icon-sound-on"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M11 5.5 6.8 9H4v6h2.8l4.2 3.5v-13Z"></path>
+              <path d="M15 9a4.2 4.2 0 0 1 0 6"></path>
+              <path d="M17.8 6.5a8 8 0 0 1 0 11"></path>
+            </svg>
+            <span class="video-sound__text">{w.tapForSound}</span>
+          </button>
+
+          {/* How much is left. Not clickable: no seeking. */}
+          <div class="walkthrough__progress" aria-hidden="true">
+            <div class="walkthrough__progress-bar" data-video-progress></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
+
+<script>
+  import '../scripts/walkthrough.ts';
+</script>

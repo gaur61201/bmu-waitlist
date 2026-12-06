@@ -44,8 +44,14 @@ export const en = {
 
   walkthrough: {
     title: 'See how it works',
-    note: '55 seconds · sound on',
+    note: '55 seconds · tap for sound',
     videoLabel: `${SITE_NAME} walkthrough video`,
+    play: 'Play video',
+    pause: 'Pause video',
+    replay: 'Replay video',
+    // Shown on the sound button while the video is muted.
+    tapForSound: 'Tap for sound',
+    mute: 'Mute sound',
   },
 
   form: {

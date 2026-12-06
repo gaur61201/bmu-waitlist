@@ -75,6 +75,23 @@ export const test = base.extend<{ mock: MockControl }, { mockWorker: MockControl
 
 // ---------- Page helpers ----------
 
+/** Collects CSP violations from the first byte (init scripts are not subject to the page's CSP). */
+export async function watchCsp(page: Page) {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { cspViolations: string[] }).cspViolations = seen;
+    document.addEventListener('securitypolicyviolation', (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  const consoleErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  return {
+    violations: () => page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations),
+    cspConsoleErrors: () => consoleErrors.filter((t) => /content security policy/i.test(t)),
+  };
+}
+
 /** Opens a page with a controllable clock, so tests can pass the 3-second check instantly. */
 export async function open(page: Page, path = '/') {
   await page.clock.install();

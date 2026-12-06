@@ -1,0 +1,328 @@
+// The walkthrough video: placement, our two buttons instead of the browser's controls, muted
+// autoplay on screen, and every case where it must not start on its own.
+import type { Page } from '@playwright/test';
+import { en, expect, test, watchCsp } from './fixtures.ts';
+
+const VIDEO_PATH = '/video/walkthrough.mp4';
+const POSTER_PATH = '/video/walkthrough-poster.jpg';
+const w = en.walkthrough;
+
+const parts = (page: Page) => {
+  const player = page.locator('.walkthrough__player');
+  return {
+    player,
+    video: page.getByLabel(w.videoLabel),
+    playButton: player.locator('[data-video-play]'),
+    soundButton: player.locator('[data-video-sound]'),
+    progress: player.locator('.walkthrough__progress'),
+    progressBar: player.locator('[data-video-progress]'),
+  };
+};
+
+const videoState = (page: Page) =>
+  parts(page).video.evaluate((v: HTMLVideoElement) => ({
+    paused: v.paused,
+    ended: v.ended,
+    muted: v.muted,
+    time: v.currentTime,
+  }));
+
+/** Video centred on screen (all of it visible at 390 × 844). */
+const scrollToVideo = (page: Page) =>
+  parts(page).player.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+/** Back to the top of the page: the video is fully off screen. */
+const scrollAway = (page: Page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+
+/** Only `share` of the video's height on screen, at the bottom of the viewport. */
+const scrollToShowShare = (page: Page, share: number) =>
+  parts(page).player.evaluate((el, s) => {
+    const r = el.getBoundingClientRect();
+    window.scrollBy({ top: r.top - (window.innerHeight - r.height * s), behavior: 'instant' });
+  }, share);
+
+const expectPlaying = (page: Page) =>
+  expect
+    .poll(
+      async () => {
+        const s = await videoState(page);
+        return !s.paused && s.time > 0.2;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+
+const expectPaused = (page: Page) => expect.poll(async () => (await videoState(page)).paused).toBe(true);
+
+/** Gives the page time to (wrongly) start the video, then checks it did not. */
+async function expectStaysPaused(page: Page) {
+  await page.waitForTimeout(1000);
+  expect((await videoState(page)).paused).toBe(true);
+}
+
+/** Statuses of every response for the video file. */
+function videoResponses(page: Page) {
+  const statuses: number[] = [];
+  page.on('response', (r) => {
+    if (new URL(r.url()).pathname === VIDEO_PATH) statuses.push(r.status());
+  });
+  return statuses;
+}
+
+test('13b. Content-Security-Policy: poster at once, video only when on screen, no violations', async ({ page }) => {
+  const { violations, cspConsoleErrors } = await watchCsp(page);
+  const statuses = videoResponses(page);
+  const poster = page.waitForResponse((r) => new URL(r.url()).pathname === POSTER_PATH);
+
+  await page.goto('/');
+  expect((await poster).status()).toBe(200);
+  await page.waitForTimeout(500);
+  expect(statuses, 'off screen: nothing of the video downloads').toEqual([]);
+
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  expect(statuses.length).toBeGreaterThan(0);
+  expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+
+  // The progress line moves (its width is set through the CSSOM, which the policy allows).
+  await expect.poll(() => parts(page).progressBar.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(0);
+
+  expect(await violations()).toEqual([]);
+  expect(cspConsoleErrors()).toEqual([]);
+});
+
+test('14. walkthrough: placement, no browser controls, only our two buttons, 9:16 at every width', async ({ page }) => {
+  await page.goto('/');
+  const sections = await page.evaluate(() => [...document.querySelectorAll('main section')].map((s) => s.classList[0]));
+  expect(sections).toEqual(['hero', 'points', 'walkthrough', 'join']);
+
+  await expect(page.getByRole('heading', { level: 2, name: w.title })).toBeVisible();
+  await expect(page.getByText(w.note, { exact: true })).toBeVisible();
+
+  const { player, video, playButton, soundButton, progress } = parts(page);
+  expect(
+    await video.evaluate((v: HTMLVideoElement) => ({
+      tag: v.tagName,
+      controls: v.controls,
+      controlsList: [...v.controlsList].sort(),
+      disablePictureInPicture: v.disablePictureInPicture,
+      playsInline: v.playsInline,
+      preload: v.getAttribute('preload'),
+      autoplayAttribute: v.autoplay,
+      loop: v.loop,
+      src: new URL(v.src).pathname,
+      poster: new URL(v.poster).pathname,
+    })),
+  ).toEqual({
+    tag: 'VIDEO',
+    controls: false,
+    controlsList: ['nodownload', 'noplaybackrate', 'noremoteplayback'],
+    disablePictureInPicture: true,
+    playsInline: true,
+    preload: 'none',
+    autoplayAttribute: false,
+    loop: false,
+    src: VIDEO_PATH,
+    poster: POSTER_PATH,
+  });
+
+  // Only two controls, both real buttons. Before it plays, only the play button shows.
+  await expect(player.locator('button')).toHaveCount(2);
+  await expect(player.locator('a, input, select, textarea, [tabindex]')).toHaveCount(0);
+  await expect(playButton).toBeVisible();
+  await expect(playButton).toHaveAttribute('aria-label', w.play);
+  await expect(soundButton).toBeHidden();
+  const playBox = (await playButton.boundingBox())!;
+  expect(Math.min(playBox.width, playBox.height)).toBeGreaterThanOrEqual(44);
+
+  // The progress line is only a picture: hidden from screen readers and not clickable.
+  expect(
+    await progress.evaluate((el) => ({ ariaHidden: el.getAttribute('aria-hidden'), pointer: getComputedStyle(el).pointerEvents })),
+  ).toEqual({ ariaHidden: 'true', pointer: 'none' });
+
+  // No right-click menu on the video (it would offer "Save video as…").
+  expect(
+    await video.evaluate((v) => v.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))),
+  ).toBe(false);
+
+  // The files are there, with the right types.
+  for (const [path, type] of [
+    [VIDEO_PATH, 'video/mp4'],
+    [POSTER_PATH, 'image/jpeg'],
+  ]) {
+    const res = await page.request.get(path);
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()['content-type'], path).toContain(type);
+  }
+
+  // Phone: the full column (390 minus 20px padding each side). Desktop: about 360px, centred.
+  for (const [viewport, width] of [
+    [{ width: 390, height: 844 }, 350],
+    [{ width: 1280, height: 800 }, 360],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    const b = (await player.boundingBox())!;
+    expect(b.width, `width at ${viewport.width}`).toBeCloseTo(width, 0);
+    expect(b.height / b.width, `9:16 at ${viewport.width}`).toBeCloseTo(16 / 9, 2);
+    expect(b.x + b.width / 2, `centred at ${viewport.width}`).toBeCloseTo(viewport.width / 2, 0);
+  }
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("14b. the browser's own controls show, our buttons stay hidden", async ({ page }) => {
+    await page.goto('/');
+    await expect(parts(page).video).toHaveAttribute('controls', '');
+    await expect(page.locator('[data-video-controls]')).toBeHidden();
+  });
+});
+
+test('15. on screen: plays muted with "Tap for sound"; pauses off screen, plays again when back', async ({ page }) => {
+  await page.goto('/');
+  const { player, playButton, soundButton } = parts(page);
+
+  // Under half of it on screen: not yet.
+  await scrollToShowShare(page, 0.3);
+  await expectStaysPaused(page);
+
+  // All of it on screen: plays, muted.
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  expect((await videoState(page)).muted).toBe(true);
+  await expect(soundButton).toBeVisible();
+  await expect(soundButton).toHaveText(w.tapForSound);
+  await expect(soundButton).toHaveAttribute('aria-label', w.tapForSound);
+  await expect(playButton).toHaveAttribute('aria-label', w.pause);
+  await expect(player.getByRole('button')).toHaveCount(2);
+  const soundBox = (await soundButton.boundingBox())!;
+  expect(Math.min(soundBox.width, soundBox.height)).toBeGreaterThanOrEqual(44);
+
+  // Off screen: pauses.
+  await scrollAway(page);
+  await expectPaused(page);
+
+  // Back on screen: plays again (the visitor didn't pause it).
+  await scrollToVideo(page);
+  await expectPlaying(page);
+});
+
+test('15b. one tap on "Tap for sound" keeps the sound on for the rest of the visit', async ({ page }) => {
+  await page.goto('/');
+  const { soundButton } = parts(page);
+  await scrollToVideo(page);
+  await expectPlaying(page);
+
+  await soundButton.click();
+  expect((await videoState(page)).muted).toBe(false);
+  await expect(soundButton).toHaveAttribute('aria-label', w.mute);
+  await expect(soundButton.locator('.video-sound__text')).toBeHidden();
+
+  await scrollAway(page);
+  await expectPaused(page);
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  expect((await videoState(page)).muted).toBe(false);
+
+  // And it can be muted again.
+  await soundButton.click();
+  expect((await videoState(page)).muted).toBe(true);
+  await expect(soundButton).toHaveAttribute('aria-label', w.tapForSound);
+});
+
+test('16. paused by the visitor (button or a tap on the video): never starts again on its own', async ({ page }) => {
+  for (const how of ['button', 'tap on the video'] as const) {
+    await page.goto('/');
+    const { video, playButton } = parts(page);
+    await scrollToVideo(page);
+    await expectPlaying(page);
+
+    if (how === 'button') await playButton.click();
+    else await video.click({ position: { x: 40, y: 60 } });
+    await expectPaused(page);
+    await expect(playButton, how).toHaveAttribute('aria-label', w.play);
+    await expect(playButton, how).toHaveCSS('opacity', '1');
+
+    await scrollAway(page);
+    await scrollToVideo(page);
+    await expectStaysPaused(page);
+
+    // Pressing play starts it again.
+    await playButton.click();
+    await expectPlaying(page);
+  }
+});
+
+test('17. reduced motion: no autoplay, nothing downloads, just the play button', async ({ page }) => {
+  const statuses = videoResponses(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const { playButton, soundButton } = parts(page);
+
+  await scrollToVideo(page);
+  await expectStaysPaused(page);
+  expect(statuses).toEqual([]);
+  await expect(playButton).toBeVisible();
+  await expect(playButton).toHaveAttribute('aria-label', w.play);
+  await expect(soundButton).toBeHidden();
+
+  // A tap still plays it.
+  await playButton.click();
+  await expectPlaying(page);
+});
+
+test('17b. Save-Data: no autoplay, nothing downloads, just the play button', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
+  const statuses = videoResponses(page);
+  await page.goto('/');
+
+  await scrollToVideo(page);
+  await expectStaysPaused(page);
+  expect(statuses).toEqual([]);
+  await expect(parts(page).playButton).toBeVisible();
+  await expect(parts(page).playButton).toHaveAttribute('aria-label', w.play);
+});
+
+test('18. play() refused (e.g. iPhone Low Power Mode): the play button shows, no errors', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('Refused', 'NotAllowedError'));
+  });
+  await page.goto('/');
+
+  await scrollToVideo(page);
+  await expectStaysPaused(page);
+  await expect(parts(page).playButton).toBeVisible();
+  await expect(parts(page).playButton).toHaveAttribute('aria-label', w.play);
+  expect(errors).toEqual([]);
+});
+
+test('19. at the end: replay button, no restart on its own; replay starts from the beginning', async ({ page }) => {
+  await page.goto('/');
+  const { video, playButton, progress, progressBar } = parts(page);
+  await scrollToVideo(page);
+  await expectPlaying(page);
+
+  // Test only: jump to just before the end.
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.currentTime = v.duration - 0.6;
+  });
+  await expect.poll(async () => (await videoState(page)).ended, { timeout: 10_000 }).toBe(true);
+  await expect(playButton).toHaveAttribute('aria-label', w.replay);
+  await expect(playButton).toHaveCSS('opacity', '1');
+  const full = (await progress.boundingBox())!.width;
+  await expect.poll(async () => (await progressBar.boundingBox())!.width).toBeCloseTo(full, 0);
+
+  await scrollAway(page);
+  await scrollToVideo(page);
+  await expectStaysPaused(page);
+  expect((await videoState(page)).ended).toBe(true);
+
+  await playButton.click();
+  await expectPlaying(page);
+  expect((await videoState(page)).time).toBeLessThan(5);
+});

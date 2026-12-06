@@ -390,16 +390,159 @@ a.wordmark:hover {
 }
 
 /* aspect-ratio reserves the 9:16 space before anything loads, so nothing shifts. */
-.walkthrough__video {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
+.walkthrough__player {
+  position: relative;
   aspect-ratio: 9 / 16;
   margin-block-start: 20px;
-  object-fit: cover;
+  overflow: hidden;
+  isolation: isolate; /* keeps the rounded corners clipping the video in Safari */
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+}
+
+.walkthrough__video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--radius-card) - 1px);
+}
+
+/* Set by the script, so only when our buttons are in charge. */
+.walkthrough__player[data-state] .walkthrough__video {
+  cursor: pointer;
+}
+
+/* Lets taps on empty parts reach the video (tap to play or pause). */
+.walkthrough__controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.walkthrough__controls button {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Play / pause / replay: big and centred, shown while paused. */
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--on-gold);
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease;
+}
+
+.video-play:hover {
+  background: var(--gold-pressed);
+}
+
+.video-play svg {
+  inline-size: 28px;
+  block-size: 28px;
+  fill: currentColor;
+}
+
+.video-play .icon-replay {
+  fill: none;
+}
+
+.video-play .icon-pause,
+.video-play .icon-replay,
+[data-state='playing'] .video-play .icon-play,
+[data-state='ended'] .video-play .icon-play {
+  display: none;
+}
+
+[data-state='playing'] .video-play .icon-pause,
+[data-state='ended'] .video-play .icon-replay {
+  display: block;
+}
+
+/* While playing it stays in place for the keyboard, but is only seen when focused. */
+[data-state='playing'] .video-play:not(:focus-visible) {
+  opacity: 0;
+}
+
+/* Sound: bottom corner. "Tap for sound" while muted, just the icon once the sound is on. */
+.video-sound {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-end: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+  padding-block: 0;
+  padding-inline: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.video-sound:hover {
+  border-color: var(--gold);
+}
+
+.video-sound svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.video-sound .icon-sound-on,
+[data-muted='false'] .video-sound .icon-sound-off,
+[data-muted='false'] .video-sound__text {
+  display: none;
+}
+
+[data-muted='false'] .video-sound .icon-sound-on {
+  display: block;
+}
+
+[data-muted='false'] .video-sound {
+  padding-inline: 0;
+}
+
+/* How much is left: a thin line along the bottom edge. */
+.walkthrough__progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.walkthrough__progress-bar {
+  inline-size: 0;
+  block-size: 100%;
+  background: var(--gold);
+  transition: inline-size 250ms linear;
+}
+
+/* Before it first plays: just the poster and the play button. */
+.walkthrough__player:not([data-started]) .video-sound,
+.walkthrough__player:not([data-started]) .walkthrough__progress {
+  display: none;
 }
 
 /* ---------- Join section ---------- */
