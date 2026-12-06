@@ -5,7 +5,8 @@ import { t } from '../content/index.ts';
 // Captions are burned in, so it works with the sound off.
 // Without JavaScript the browser's own controls show. With it, src/scripts/walkthrough.ts removes
 // them, shows the two buttons below and plays the video muted while it is on screen.
-const VIDEO_SRC = '/video/walkthrough.mp4';
+// 720 × 1280 at about half the bitrate of full HD, so it plays smoothly on slow connections.
+const VIDEO_SRC = '/video/BMU_WALKTHROUGH_web720.mp4';
 const POSTER_SRC = '/video/walkthrough-poster.jpg';
 const w = t.walkthrough;
 ---
@@ -24,7 +25,7 @@ const w = t.walkthrough;
         data-label-tap-for-sound={w.tapForSound}
         data-label-mute={w.mute}
       >
-        {/* preload="none": nothing downloads until it plays. */}
+        {/* preload="none" keeps the page light; the script switches it to "auto" once the video is near. */}
         <video
           class="walkthrough__video"
           src={VIDEO_SRC}
@@ -35,8 +36,8 @@ const w = t.walkthrough;
           disableremoteplayback
           playsinline
           preload="none"
-          width="1080"
-          height="1920"
+          width="720"
+          height="1280"
           aria-label={w.videoLabel}
         ></video>
         <div class="walkthrough__controls" data-video-controls hidden>

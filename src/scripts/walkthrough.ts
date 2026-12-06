@@ -4,6 +4,9 @@
 
 type PlayResult = 'played' | 'refused' | 'interrupted';
 
+/** How close (above or below the screen) the video must be before it starts buffering. */
+const PRELOAD_MARGIN_PX = 800;
+
 const player = document.querySelector<HTMLElement>('[data-walkthrough]');
 if (player) setUp(player);
 
@@ -127,6 +130,23 @@ function setUp(player: HTMLElement) {
     },
     { threshold: [0, 0.5] },
   ).observe(video);
+
+  // Start buffering once the video is within about 800px of the screen, so a few seconds are ready
+  // before autoplay starts. Only after the page itself has loaded, and only if it may autoplay
+  // (with reduced motion or Save-Data nothing downloads until the visitor presses play).
+  const preloadWhenNear = () => {
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting) || !mayAutoplay()) return;
+        near.disconnect();
+        video.preload = 'auto';
+      },
+      { rootMargin: `${PRELOAD_MARGIN_PX}px 0px` },
+    );
+    near.observe(video);
+  };
+  if (document.readyState === 'complete') preloadWhenNear();
+  else window.addEventListener('load', preloadWhenNear, { once: true });
 
   render();
   renderProgress();

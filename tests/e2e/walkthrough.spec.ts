@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test';
 import { en, expect, test, watchCsp } from './fixtures.ts';
 
-const VIDEO_PATH = '/video/walkthrough.mp4';
+const VIDEO_PATH = '/video/BMU_WALKTHROUGH_web720.mp4';
 const POSTER_PATH = '/video/walkthrough-poster.jpg';
 const w = en.walkthrough;
 
@@ -69,15 +69,13 @@ function videoResponses(page: Page) {
   return statuses;
 }
 
-test('13b. Content-Security-Policy: poster at once, video only when on screen, no violations', async ({ page }) => {
+test('13b. Content-Security-Policy: poster and video load and play, no violations', async ({ page }) => {
   const { violations, cspConsoleErrors } = await watchCsp(page);
   const statuses = videoResponses(page);
   const poster = page.waitForResponse((r) => new URL(r.url()).pathname === POSTER_PATH);
 
   await page.goto('/');
   expect((await poster).status()).toBe(200);
-  await page.waitForTimeout(500);
-  expect(statuses, 'off screen: nothing of the video downloads').toEqual([]);
 
   await scrollToVideo(page);
   await expectPlaying(page);
@@ -107,7 +105,6 @@ test('14. walkthrough: placement, no browser controls, only our two buttons, 9:1
       controlsList: [...v.controlsList].sort(),
       disablePictureInPicture: v.disablePictureInPicture,
       playsInline: v.playsInline,
-      preload: v.getAttribute('preload'),
       autoplayAttribute: v.autoplay,
       loop: v.loop,
       src: new URL(v.src).pathname,
@@ -119,7 +116,6 @@ test('14. walkthrough: placement, no browser controls, only our two buttons, 9:1
     controlsList: ['nodownload', 'noplaybackrate', 'noremoteplayback'],
     disablePictureInPicture: true,
     playsInline: true,
-    preload: 'none',
     autoplayAttribute: false,
     loop: false,
     src: VIDEO_PATH,
@@ -262,6 +258,7 @@ test('17. reduced motion: no autoplay, nothing downloads, just the play button',
   await scrollToVideo(page);
   await expectStaysPaused(page);
   expect(statuses).toEqual([]);
+  expect(await parts(page).video.evaluate((v: HTMLVideoElement) => v.preload)).toBe('none');
   await expect(playButton).toBeVisible();
   await expect(playButton).toHaveAttribute('aria-label', w.play);
   await expect(soundButton).toBeHidden();
@@ -279,6 +276,7 @@ test('17b. Save-Data: no autoplay, nothing downloads, just the play button', asy
   await scrollToVideo(page);
   await expectStaysPaused(page);
   expect(statuses).toEqual([]);
+  expect(await parts(page).video.evaluate((v: HTMLVideoElement) => v.preload)).toBe('none');
   await expect(parts(page).playButton).toBeVisible();
   await expect(parts(page).playButton).toHaveAttribute('aria-label', w.play);
 });
@@ -325,4 +323,49 @@ test('19. at the end: replay button, no restart on its own; replay starts from t
   await playButton.click();
   await expectPlaying(page);
   expect((await videoState(page)).time).toBeLessThan(5);
+});
+
+const preloadOf = (page: Page) => parts(page).video.evaluate((v: HTMLVideoElement) => v.preload);
+
+test('20. buffering starts once the video is within about 800px of the screen, not before', async ({ page }) => {
+  // The page ships with preload="none".
+  const html = await (await page.request.get('/')).text();
+  expect(html).toMatch(/<video[^>]*preload="none"/);
+
+  // A short screen: the video starts more than 800px below it, so nothing loads.
+  await page.setViewportSize({ width: 390, height: 400 });
+  const statuses = videoResponses(page);
+  await page.goto('/');
+  const gap = await parts(page).player.evaluate((el) => el.getBoundingClientRect().top - window.innerHeight);
+  expect(gap).toBeGreaterThan(800);
+  await page.waitForTimeout(1000);
+  expect(await preloadOf(page)).toBe('none');
+  expect(statuses).toEqual([]);
+
+  // Scroll until it is about 700px below the screen: buffering starts while it is still off screen.
+  await page.evaluate((g) => window.scrollBy({ top: g - 700, behavior: 'instant' }), gap);
+  await expect.poll(() => preloadOf(page)).toBe('auto');
+  await expect.poll(() => statuses.length).toBeGreaterThan(0);
+  expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+  expect((await videoState(page)).paused).toBe(true);
+  // HAVE_FUTURE_DATA or better: enough is buffered to start playing smoothly.
+  await expect.poll(() => parts(page).video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(3);
+});
+
+test('20b. on a phone the video is already near, but nothing downloads while the page is still loading', async ({ page }) => {
+  const statuses = videoResponses(page);
+  // Hold back the page's load event for a moment by slowing the fonts.
+  await page.route('**/*.woff2', async (route) => {
+    await new Promise((done) => setTimeout(done, 2000));
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => document.readyState), 'page still loading').not.toBe('complete');
+  expect(await preloadOf(page)).toBe('none');
+  expect(statuses).toEqual([]);
+
+  await page.waitForLoadState('load');
+  await expect.poll(() => preloadOf(page)).toBe('auto');
+  await expect.poll(() => statuses.length).toBeGreaterThan(0);
 });
