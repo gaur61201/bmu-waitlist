@@ -3,6 +3,10 @@
 import type { Page } from '@playwright/test';
 import { en, expect, test, watchCsp } from './fixtures.ts';
 
+// Autoplay only happens with motion allowed (the config defaults to reduced motion);
+// test 17 turns reduced motion back on to check that case.
+test.use({ reducedMotion: 'no-preference' });
+
 const VIDEO_PATH = '/video/BMU_WALKTHROUGH_web720.mp4';
 const POSTER_PATH = '/video/walkthrough-poster.jpg';
 const w = en.walkthrough;
@@ -90,6 +94,8 @@ test('13b. Content-Security-Policy: poster and video load and play, no violation
 });
 
 test('14. walkthrough: placement, no browser controls, only our two buttons, 9:16 at every width', async ({ page }) => {
+  // Layout only: measured at rest, not mid-reveal (the frame scales in from 0.96 with motion on).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const sections = await page.evaluate(() => [...document.querySelectorAll('main section')].map((s) => s.classList[0]));
   expect(sections).toEqual(['hero', 'points', 'walkthrough', 'join']);

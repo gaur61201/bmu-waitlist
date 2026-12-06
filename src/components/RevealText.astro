@@ -1,0 +1,18 @@
+---
+// Text split into word spans at build time, so each word can rise into view from behind a mask.
+// Words, never letters: screen readers still read whole words. No JavaScript splits anything.
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'h1'> {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3' | 'p';
+  /** "scroll": the words rise when scrolled into view (motion.ts). Otherwise the parent's CSS decides. */
+  reveal?: 'scroll';
+}
+
+const { text, as: Tag = 'h2', reveal, class: className, ...rest } = Astro.props;
+const words = text.split(/\s+/).filter(Boolean);
+---
+
+{/* Kept on one line: whitespace inside the masks would show as gaps. */}
+<Tag class:list={['reveal-text', className]} data-reveal={reveal === 'scroll' ? 'words' : undefined} {...rest}>{words.map((word, i) => <Fragment><span class="word"><span class="word__inner">{word}</span></span>{i < words.length - 1 ? ' ' : ''}</Fragment>)}</Tag>

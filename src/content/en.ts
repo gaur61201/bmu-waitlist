@@ -14,6 +14,16 @@ export const en = {
 
   header: {
     tagline: 'Kuwait · Early access',
+    // The small gold button in the bar that slides in once the hero has scrolled away.
+    stickyCta: 'Get early access',
+  },
+
+  // The slow strip of sectors under the hero (names come from form.sectors).
+  ticker: {
+    label: 'Sectors',
+    // The strip is one big button: tap, click or Enter pauses and plays it.
+    pause: 'Pause sector list',
+    play: 'Play sector list',
   },
 
   hero: {

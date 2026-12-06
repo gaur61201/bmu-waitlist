@@ -254,7 +254,8 @@ test('9. mock endpoint stopped: error shows and typed values are kept', async ({
   expect(mock.rows()).toHaveLength(1);
 });
 
-test('10. each hero button selects the right role', async ({ page }) => {
+test('10. each hero button selects the right role (motion on: smooth scroll)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, '/');
   const f = form(page);
 

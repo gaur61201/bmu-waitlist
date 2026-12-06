@@ -65,7 +65,7 @@ for (const { width, height } of [
   const size = `${width}x${height}`;
 
   test.describe(`walkthrough ${size}`, () => {
-    test.use({ viewport: { width, height } });
+    test.use({ viewport: { width, height }, reducedMotion: 'no-preference' }); // autoplay needs motion
 
     test('playing (muted) and paused', async ({ page }) => {
       await page.goto('/');

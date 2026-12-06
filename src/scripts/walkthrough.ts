@@ -60,7 +60,7 @@ function setUp(player: HTMLElement) {
 
   function renderProgress() {
     const share = video.duration > 0 ? Math.min(1, video.currentTime / video.duration) : 0;
-    progress.style.inlineSize = `${(share * 100).toFixed(2)}%`;
+    progress.style.setProperty('--progress', share.toFixed(4));
   }
 
   /** Never throws: a refused play() just leaves the play button showing. */

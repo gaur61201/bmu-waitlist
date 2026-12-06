@@ -30,6 +30,10 @@
   --tap: 44px;
   --pad: 20px;
   --col: 720px;
+  --bar-h: 56px;
+
+  /* Motion: calm, like a private club. Only transform and opacity move. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 640px) {
@@ -110,6 +114,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Anchor jumps and focus land below the sticky header bar. */
+  scroll-padding-block-start: var(--bar-h);
 }
 
 body {
@@ -211,8 +217,42 @@ a:hover {
 }
 
 .btn--primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   background: var(--gold);
   color: var(--on-gold);
+}
+
+/* Shine: one slow light sweep on load (::before) and again on hover (::after), behind the text.
+   The band rests and ends just off the edges (±70%), so most of the time is spent crossing. */
+.btn--primary::before,
+.btn--primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.42) 50%, transparent 70%);
+  transform: translateX(-70%);
+  pointer-events: none;
+}
+
+/* After the hero and the wordmark glint. */
+.btn--primary::before {
+  animation: sweep 2000ms var(--ease) 1700ms;
+}
+
+@media (hover: hover) {
+  .btn--primary:hover::after {
+    animation: sweep 1800ms var(--ease);
+  }
+}
+
+.btn--small {
+  min-block-size: var(--tap);
+  padding-block: 8px;
+  padding-inline: 14px;
+  font-size: 0.9375rem;
 }
 
 .btn--primary:hover,
@@ -268,6 +308,24 @@ a.wordmark:hover {
   color: var(--gold);
 }
 
+/* Glint: one soft light sweep across the header wordmark once the hero has loaded. The overlay
+   blend lights up the gold letters and barely touches the dark background. */
+.site-header .wordmark {
+  position: relative;
+  overflow: hidden;
+}
+
+.site-header .wordmark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.95) 50%, transparent 70%);
+  mix-blend-mode: overlay;
+  transform: translateX(-70%);
+  animation: sweep 2000ms var(--ease) 1250ms;
+  pointer-events: none;
+}
+
 .site-header__tag {
   font-size: 0.875rem;
   color: var(--text-secondary);
@@ -313,6 +371,37 @@ a.wordmark:hover {
   color: var(--text-secondary);
 }
 
+/* Hero, on load (CSS only, about 1.2 s): line draws, title words rise, then the rest fades up. */
+.hero .gold-line {
+  transform-origin: left center;
+  animation: draw-line 600ms var(--ease) both;
+}
+
+[dir='rtl'] .hero .gold-line {
+  transform-origin: right center;
+}
+
+.hero h1 .word__inner {
+  animation: word-rise 700ms var(--ease) both;
+  animation-delay: calc(150ms + var(--i, 0) * 70ms);
+}
+
+.hero__sub {
+  animation: fade-up 600ms var(--ease) 450ms both;
+}
+
+.hero__actions > :first-child {
+  animation: fade-up 600ms var(--ease) 540ms both;
+}
+
+.hero__actions > :nth-child(2) {
+  animation: fade-up 600ms var(--ease) 620ms both;
+}
+
+.hero__note {
+  animation: fade-up 600ms var(--ease) 700ms both;
+}
+
 @media (min-width: 640px) {
   .hero {
     padding-block: 72px 64px;
@@ -324,10 +413,107 @@ a.wordmark:hover {
   }
 }
 
+/* ---------- Sector ticker ---------- */
+
+/* Each list is at least a screen wide and the track holds two copies, so moving the track by half
+   (one list) loops without a seam. Pauses when its button is pressed (.is-paused), off screen
+   (.is-offscreen; both motion.ts) and under a mouse pointer. */
+.ticker {
+  position: relative;
+  border-block: 1px solid var(--border);
+}
+
+/* The soft edges are on this inner window, so they never fade the button's focus ring. */
+.ticker__window {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+/* The whole strip is the button: an invisible layer over it, with the gold ring inside the edges. */
+.ticker__toggle {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ticker__toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.ticker__track {
+  display: flex;
+  inline-size: max-content;
+  animation: ticker 40s linear infinite;
+}
+
+[dir='rtl'] .ticker__track {
+  animation-name: ticker-rtl;
+}
+
+.ticker.is-paused .ticker__track,
+.ticker.is-offscreen .ticker__track {
+  animation-play-state: paused;
+}
+
+/* Mouse only: on touch screens :hover sticks after a tap and would undo "Play". */
+@media (hover: hover) and (pointer: fine) {
+  .ticker:hover .ticker__track {
+    animation-play-state: paused;
+  }
+}
+
+.ticker__list {
+  display: flex;
+  flex: none;
+  justify-content: space-around;
+  min-inline-size: 100vw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticker__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-block: 12px;
+  padding-inline: 14px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.ticker__item::before {
+  content: '';
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes ticker-rtl {
+  to {
+    transform: translateX(50%);
+  }
+}
+
 /* ---------- Three points ---------- */
 
 .points {
-  padding-block-end: 56px;
+  padding-block: 40px 56px;
 }
 
 .points__list {
@@ -339,10 +525,37 @@ a.wordmark:hover {
 }
 
 .point {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+}
+
+/* Desktop: a very faint gold light under the pointer (position set by motion.ts). Physical
+   left/top on purpose: it follows pointer coordinates, which don't flip in right-to-left. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .point::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: -1;
+    inline-size: 320px;
+    block-size: 320px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 9%, transparent), transparent);
+    transform: translate(calc(var(--spot-x, -999px) - 50%), calc(var(--spot-y, -999px) - 50%));
+    opacity: 0;
+    transition: opacity 500ms var(--ease);
+    pointer-events: none;
+  }
+
+  .points__list:hover .point::after {
+    opacity: 1;
+  }
 }
 
 .point__icon {
@@ -532,11 +745,17 @@ a.wordmark:hover {
   background: color-mix(in srgb, var(--text) 20%, transparent);
 }
 
+/* Scaled, not resized: only transform moves (the share is set by walkthrough.ts). */
 .walkthrough__progress-bar {
-  inline-size: 0;
   block-size: 100%;
   background: var(--gold);
-  transition: inline-size 250ms linear;
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left center;
+  transition: transform 250ms linear;
+}
+
+[dir='rtl'] .walkthrough__progress-bar {
+  transform-origin: right center;
 }
 
 /* Before it first plays: just the poster and the play button. */
@@ -622,6 +841,7 @@ legend.field__label {
   font-family: var(--font-body);
   font-size: 1rem; /* 16px: stops iPhone zoom on focus */
   line-height: 1.25;
+  transition: border-color 250ms var(--ease);
 }
 
 .input::placeholder {
@@ -694,6 +914,52 @@ legend.field__label {
   color: var(--text);
 }
 
+/* Where :has() works, a gold-edged pill slides between the two (above is the fallback). */
+@supports selector(:has(*)) {
+  .role-switch {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .role-switch::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: -1;
+    inline-size: calc(50% - 4px);
+    background: var(--raised);
+    border: 1px solid var(--gold);
+    border-radius: var(--radius);
+    transition: transform 500ms var(--ease);
+  }
+
+  .role-switch:has([data-role='investor'][aria-pressed='true'])::before {
+    transform: translateX(calc(100% + 8px));
+  }
+
+  [dir='rtl'] .role-switch:has([data-role='investor'][aria-pressed='true'])::before {
+    transform: translateX(calc(-100% - 8px));
+  }
+
+  .role-switch__btn {
+    background: transparent;
+    transition:
+      border-color 250ms var(--ease),
+      color 250ms var(--ease);
+  }
+
+  .role-switch__btn[aria-pressed='true'] {
+    background: transparent;
+    border-color: transparent;
+  }
+}
+
+/* The fields for the chosen role fade in when the role changes. */
+.form [data-for-role]:not([hidden]) {
+  animation: fade-up 450ms var(--ease) both;
+}
+
 /* Radio cards */
 
 .choices {
@@ -713,6 +979,7 @@ legend.field__label {
 .choice__input {
   position: absolute;
   inset: 0;
+  z-index: 1; /* above the card (positioned for its dot), so the radio itself takes the click */
   inline-size: 100%;
   block-size: 100%;
   margin: 0;
@@ -733,6 +1000,8 @@ legend.field__label {
   color: var(--text);
   font-size: 1rem;
   line-height: 1.25;
+  position: relative;
+  transition: border-color 250ms var(--ease);
 }
 
 .choice__card::before {
@@ -750,8 +1019,25 @@ legend.field__label {
 
 .choice__input:checked + .choice__card::before {
   border-color: var(--gold);
+}
+
+/* The dot inside the ring (ring: 18px at 14px in; dot: 8px, centred). */
+.choice__card::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 19px;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-block: auto;
+  border-radius: 50%;
   background: var(--gold);
-  box-shadow: inset 0 0 0 3px var(--surface);
+  transform: scale(0);
+}
+
+.choice__input:checked + .choice__card::after {
+  transform: none;
+  animation: dot-pop 400ms var(--ease);
 }
 
 .choice__input:focus-visible + .choice__card {
@@ -801,6 +1087,52 @@ legend.field__label {
   min-block-size: 52px;
 }
 
+.dots {
+  display: none;
+  gap: 6px;
+}
+
+.dots > span {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-pulse 1200ms ease-in-out infinite;
+}
+
+.dots > span:nth-child(2) {
+  animation-delay: 150ms;
+}
+
+.dots > span:nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.form[aria-busy='true'] .dots {
+  display: inline-flex;
+}
+
+.form[aria-busy='true'] .form__submit-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Errors: one small shake per invalid field on submit (signup.ts; never with reduced motion). */
+.is-shaking {
+  animation: shake 360ms ease-in-out;
+}
+
+/* Role fields keep their finished fade-in in the list, so ending the shake doesn't replay it. */
+.form [data-for-role]:not([hidden]).is-shaking {
+  animation:
+    fade-up 450ms var(--ease) both,
+    shake 360ms ease-in-out;
+}
+
 /* ---------- Success ---------- */
 
 .success {
@@ -828,6 +1160,29 @@ legend.field__label {
   block-size: 56px;
   margin-block-end: 20px;
   color: var(--gold);
+}
+
+.success__icon circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop-in 600ms var(--ease) both;
+}
+
+.success__icon path {
+  animation: draw 600ms var(--ease) 300ms backwards;
+}
+
+.success h2 .word__inner {
+  animation: word-rise 700ms var(--ease) both;
+  animation-delay: calc(450ms + var(--i, 0) * 70ms);
+}
+
+.success__body {
+  animation: fade-up 600ms var(--ease) 650ms both;
+}
+
+.success__share {
+  animation: fade-up 600ms var(--ease) 850ms both;
 }
 
 .success h2 {
@@ -924,7 +1279,240 @@ legend.field__label {
   color: var(--text);
 }
 
+/* ---------- Sticky header bar ---------- */
+
+/* Fixed and moved off screen by transform, so showing it never shifts the layout. */
+.sticky-bar {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-block-end: 1px solid var(--border);
+  transform: translateY(-100%);
+  transition: transform 500ms var(--ease);
+}
+
+.sticky-bar.is-shown {
+  transform: none;
+}
+
+.sticky-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-block-size: var(--bar-h);
+}
+
+.sticky-bar .btn {
+  opacity: 0;
+  transform: translateX(12px);
+  transition:
+    opacity 500ms var(--ease) 120ms,
+    transform 500ms var(--ease) 120ms;
+}
+
+[dir='rtl'] .sticky-bar .btn {
+  transform: translateX(-12px);
+}
+
+.sticky-bar.is-shown .btn {
+  opacity: 1;
+  transform: none;
+}
+
 /* ---------- Motion ---------- */
+
+/* Words rise from behind a mask (RevealText). The padding and matching negative margin give the
+   mask room for accents and descenders without changing the layout. */
+.word {
+  display: inline-block;
+  vertical-align: top;
+  padding-block: 0.12em 0.2em;
+  margin-block: -0.12em -0.2em;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.word__inner {
+  display: inline-block;
+}
+
+.reveal-text > :nth-child(2) { --i: 1; }
+.reveal-text > :nth-child(3) { --i: 2; }
+.reveal-text > :nth-child(4) { --i: 3; }
+.reveal-text > :nth-child(5) { --i: 4; }
+.reveal-text > :nth-child(6) { --i: 5; }
+.reveal-text > :nth-child(7) { --i: 6; }
+.reveal-text > :nth-child(8) { --i: 7; }
+
+/* Cards side by side: a short stagger. Stacked on phones each one comes in on its own. */
+@media (min-width: 768px) {
+  .point:nth-child(2) { --i: 1; }
+  .point:nth-child(3) { --i: 2; }
+}
+
+/* Scroll reveals (motion.ts adds .is-in once). Hidden only when scripting is on and motion is
+   allowed, and if the script never marks the page ready, everything is shown by 2.5 s. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    transition:
+      opacity 650ms var(--ease) calc(var(--i, 0) * 80ms),
+      transform 650ms var(--ease) calc(var(--i, 0) * 80ms);
+  }
+
+  [data-reveal='up']:not(.is-in) {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  [data-reveal='scale']:not(.is-in) {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  [data-reveal='words'] .word__inner {
+    transition: transform 700ms var(--ease) calc(var(--i, 0) * 70ms);
+  }
+
+  [data-reveal='words']:not(.is-in) .word__inner {
+    transform: translateY(135%);
+  }
+
+  /* Each card's icon draws its own lines as the card comes in. */
+  .point.is-in .point__icon > * {
+    animation: draw 900ms var(--ease) backwards;
+    animation-delay: calc(200ms + var(--i, 0) * 80ms);
+  }
+
+  html:not(.motion-ready) :is([data-reveal], [data-reveal] .word__inner) {
+    animation: reveal-fallback 500ms var(--ease) 2000ms both;
+  }
+}
+
+@keyframes reveal-fallback {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes word-rise {
+  from {
+    transform: translateY(135%);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes draw-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes dot-pop {
+  0% {
+    transform: scale(0);
+  }
+
+  60% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(-70%);
+  }
+
+  to {
+    transform: translateX(70%);
+  }
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+/* Reduced motion: nothing moves, everything is there at once; the ticker is a static line.
+   Without JavaScript too: there is no pause button then, so the strip does not move. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .ticker__window {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* Nothing moves, so there is nothing to pause. */
+  .ticker__toggle {
+    display: none;
+  }
+
+  .ticker__track {
+    display: block;
+    inline-size: auto;
+    animation: none;
+  }
+
+  .ticker__list {
+    flex-wrap: wrap;
+    justify-content: center;
+    min-inline-size: 0;
+    padding-inline: var(--pad);
+  }
+
+  .ticker__list[aria-hidden='true'] {
+    display: none;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

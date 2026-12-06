@@ -1,5 +1,6 @@
 ---
 import { t } from '../content/index.ts';
+import RevealText from './RevealText.astro';
 
 // The walkthrough video: the one approved place where the site shows the app.
 // Captions are burned in, so it works with the sound off.
@@ -14,10 +15,11 @@ const w = t.walkthrough;
 <section class="walkthrough" aria-labelledby="walkthrough-title">
   <div class="container">
     <div class="walkthrough__inner">
-      <h2 id="walkthrough-title">{w.title}</h2>
+      <RevealText as="h2" id="walkthrough-title" text={w.title} reveal="scroll" />
       <p class="walkthrough__note">{w.note}</p>
       <div
         class="walkthrough__player"
+        data-reveal="scale"
         data-walkthrough
         data-label-play={w.play}
         data-label-pause={w.pause}

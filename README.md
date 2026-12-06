@@ -38,7 +38,7 @@ npx playwright install chromium   # once
 npm run test:e2e          # builds the site against a test mock (port 8788), serves it on 4322
 npm test                  # both
 npm run check:contrast    # colour pairs from global.css
-npm run check:budget      # HTML + CSS + JS in dist/ under 50 KB (run after test:e2e or a real build)
+npm run check:budget      # each page's HTML + CSS + JS under 50 KB (run after test:e2e or a real build)
 ```
 
 End-to-end screenshots are written to `screenshots/` (git-ignored). Astro allows one preview server

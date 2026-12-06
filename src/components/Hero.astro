@@ -1,11 +1,15 @@
 ---
 import { t } from '../content/index.ts';
+import RevealText from './RevealText.astro';
+
+// On load (CSS only, about 1.2 s): the gold line draws, the title's words rise one by one,
+// then the sub line, the buttons and the note fade up in order. See "Hero, on load" in global.css.
 ---
 
 <section class="hero" aria-labelledby="hero-title">
   <div class="container">
     <span class="gold-line" aria-hidden="true"></span>
-    <h1 id="hero-title">{t.hero.title}</h1>
+    <RevealText as="h1" id="hero-title" text={t.hero.title} />
     <p class="hero__sub">{t.hero.sub}</p>
     <div class="hero__actions">
       <a class="btn btn--primary" href="#join" data-pick-role="founder">{t.hero.founderCta}</a>

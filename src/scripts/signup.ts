@@ -37,6 +37,7 @@ function setUp(form: HTMLFormElement) {
   const sendError = $<HTMLElement>('[data-send-error]', form);
   const sendErrorTemplate = $<HTMLTemplateElement>('[data-send-error-template]', form);
   const submit = $<HTMLButtonElement>('button[type="submit"]', form);
+  const submitLabel = $<HTMLElement>('[data-submit-label]', submit);
   const roleInput = $<HTMLInputElement>('input[name="role"]', form);
   const sectorSelect = $<HTMLSelectElement>('select[name="sector"]', form);
   const roleButtons = [...form.querySelectorAll<HTMLButtonElement>('[data-role]')];
@@ -78,7 +79,7 @@ function setUp(form: HTMLFormElement) {
     for (const button of roleButtons) button.setAttribute('aria-pressed', String(button.dataset.role === next));
     for (const block of roleBlocks) block.hidden = block.dataset.forRole !== next;
     syncSectorOther();
-    if (!sending) submit.textContent = labels[next];
+    if (!sending) submitLabel.textContent = labels[next];
     if (submittedOnce) showFieldErrors(findErrors());
   }
 
@@ -138,6 +139,17 @@ function setUp(form: HTMLFormElement) {
     }
   }
 
+  /** One small shake per invalid field, on submit only (not on the re-check while typing). */
+  function shake(names: UserField[]) {
+    if (reduceMotion.matches) return;
+    for (const name of names) {
+      const { container } = fields[name];
+      container.classList.remove('is-shaking');
+      void container.offsetWidth; // restarts the animation if it is still running
+      container.classList.add('is-shaking');
+    }
+  }
+
   function focusField(name: UserField) {
     const { controls } = fields[name];
     const checked = controls.find((c) => c instanceof HTMLInputElement && c.type === 'radio' && c.checked);
@@ -149,7 +161,7 @@ function setUp(form: HTMLFormElement) {
   function setSending(on: boolean) {
     sending = on;
     submit.disabled = on;
-    submit.textContent = on ? labels.sending : labels[role];
+    submitLabel.textContent = on ? labels.sending : labels[role];
     form.setAttribute('aria-busy', String(on));
   }
 
@@ -236,6 +248,11 @@ function setUp(form: HTMLFormElement) {
   window.addEventListener('blur', pointerReleased);
   form.addEventListener('focusout', recheck);
   form.addEventListener('change', recheck);
+  form.addEventListener('animationend', (event) => {
+    if (event.animationName === 'shake' && event.target instanceof HTMLElement) {
+      event.target.classList.remove('is-shaking');
+    }
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -247,6 +264,7 @@ function setUp(form: HTMLFormElement) {
     const invalid = findErrors(payload);
     showFieldErrors(invalid);
     if (invalid.length > 0) {
+      shake(invalid);
       focusField(invalid[0]);
       return;
     }

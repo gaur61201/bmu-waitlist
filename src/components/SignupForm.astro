@@ -2,6 +2,7 @@
 import { CONTACT_EMAIL } from '../config.ts';
 import { aroundEmail, t } from '../content/index.ts';
 import { INVESTOR_TYPES, LIMITS, SECTORS, STAGES } from '../lib/validate.ts';
+import RevealText from './RevealText.astro';
 import TextField from './TextField.astro';
 
 const f = t.form;
@@ -14,7 +15,7 @@ const shareHref = `https://wa.me/?text=${encodeURIComponent(t.success.shareText)
 <section id="join" class="join" aria-labelledby="join-title">
   <div class="container container--form">
     <div data-form-wrap>
-      <h2 id="join-title">{f.title}</h2>
+      <RevealText as="h2" id="join-title" text={f.title} reveal="scroll" />
       <p class="join__lead">{f.lead}</p>
 
       <noscript>
@@ -148,7 +149,13 @@ const shareHref = `https://wa.me/?text=${encodeURIComponent(t.success.shareText)
           {sendBefore}<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{sendAfter}
         </template>
 
-        <button type="submit" class="btn btn--primary form__submit">{f.submit.founder}</button>
+        {/* While sending, the label is only for screen readers and three dots pulse instead. */}
+        <button type="submit" class="btn btn--primary form__submit"
+          ><span class="form__submit-label" data-submit-label>{f.submit.founder}</span><span
+            class="dots"
+            aria-hidden="true"><span></span><span></span><span></span></span
+          ></button
+        >
       </form>
     </div>
 
@@ -166,9 +173,9 @@ const shareHref = `https://wa.me/?text=${encodeURIComponent(t.success.shareText)
           focusable="false"
         >
           <circle cx="28" cy="28" r="27"></circle>
-          <path d="m18.5 28.5 6.5 6.5 12.5-13.5"></path>
+          <path d="m18.5 28.5 6.5 6.5 12.5-13.5" pathLength="1"></path>
         </svg>
-        <h2 tabindex="-1" data-success-title>{t.success.title}</h2>
+        <RevealText as="h2" tabindex="-1" data-success-title text={t.success.title} />
         <p class="success__body">{t.success.body}</p>
         <div class="success__share">
           <p>{t.success.shareLead}</p>

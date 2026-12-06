@@ -1,0 +1,35 @@
+---
+import { t } from '../content/index.ts';
+import { SECTORS } from '../lib/validate.ts';
+
+// The founder sectors from the form ("Other" left out) as a thin, slow strip. The list is repeated
+// once, hidden from screen readers, so the strip loops without a seam. With reduced motion it is a
+// static, wrapped line.
+//
+// A real <button> covers the whole strip: tap, click or Enter pauses and plays it (motion.ts swaps
+// the label). It sits beside the list, not around it, so screen readers still read the sectors.
+// Without JavaScript, or with reduced motion (nothing moves), the button is not shown.
+const sectors = SECTORS.filter((s) => s !== 'other').map((s) => t.form.sectors[s]);
+---
+
+<div class="ticker" data-ticker>
+  <div class="ticker__window">
+    <div class="ticker__track">
+      <ul class="ticker__list" aria-label={t.ticker.label}>
+        {sectors.map((name) => <li class="ticker__item">{name}</li>)}
+      </ul>
+      <ul class="ticker__list" aria-hidden="true">
+        {sectors.map((name) => <li class="ticker__item">{name}</li>)}
+      </ul>
+    </div>
+  </div>
+  <button
+    type="button"
+    class="ticker__toggle"
+    aria-label={t.ticker.pause}
+    data-ticker-toggle
+    data-needs-js
+    data-label-pause={t.ticker.pause}
+    data-label-play={t.ticker.play}
+  ></button>
+</div>

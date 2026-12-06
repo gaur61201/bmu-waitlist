@@ -1,0 +1,15 @@
+---
+import { SITE_NAME } from '../config.ts';
+import { t } from '../content/index.ts';
+
+// The header bar that slides in at the top once the hero buttons have scrolled away (motion.ts).
+// Inert (no focus, hidden from screen readers) until it is shown. Without JavaScript it never shows.
+// The button works like the hero's founder button (signup.ts): picks Founder, scrolls to the form.
+---
+
+<div class="sticky-bar" data-sticky-bar inert>
+  <div class="container sticky-bar__inner">
+    <span class="wordmark" aria-hidden="true">{SITE_NAME}</span>
+    <a class="btn btn--primary btn--small" href="#join" data-pick-role="founder">{t.header.stickyCta}</a>
+  </div>
+</div>

@@ -18,7 +18,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
+      // Reduced motion by default, for stable tests. Specs about motion or autoplay turn it on
+      // with test.use({ reducedMotion: 'no-preference' }).
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' },
     },
   ],
   webServer: {
