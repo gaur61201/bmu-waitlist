@@ -54,7 +54,7 @@ export const en = {
 
   walkthrough: {
     title: 'See how it works',
-    note: '55 seconds · tap for sound',
+    note: '56 seconds · tap for sound',
     videoLabel: `${SITE_NAME} walkthrough video`,
     play: 'Play video',
     pause: 'Pause video',
@@ -62,6 +62,9 @@ export const en = {
     // Shown on the sound button while the video is muted.
     tapForSound: 'Tap for sound',
     mute: 'Mute sound',
+    // The video ends with "Send them this.": phones open the share sheet, elsewhere the link is copied.
+    share: 'Share',
+    linkCopied: 'Link copied',
   },
 
   form: {

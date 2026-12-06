@@ -1,14 +1,18 @@
-// The walkthrough video: placement, our two buttons instead of the browser's controls, muted
-// autoplay on screen, and every case where it must not start on its own.
+// The walkthrough video: placement, our buttons instead of the browser's controls, muted autoplay on
+// screen, every case where it must not start on its own, and the Share button.
 import type { Page } from '@playwright/test';
+import { SITE_URL } from '../../src/config.ts';
 import { en, expect, test, watchCsp } from './fixtures.ts';
 
 // Autoplay only happens with motion allowed (the config defaults to reduced motion);
 // test 17 turns reduced motion back on to check that case.
 test.use({ reducedMotion: 'no-preference' });
 
-const VIDEO_PATH = '/video/BMU_WALKTHROUGH_web720.mp4';
-const POSTER_PATH = '/video/walkthrough-poster.jpg';
+const VIDEO_PATH = '/video/BMU_WALKTHROUGH_web720_v2.mp4';
+const POSTER_PATH = '/video/walkthrough-poster-v2.jpg';
+// Earlier cuts: removed, and renamed away from so no browser shows a cached old ending.
+const OLD_PATHS = ['/video/BMU_WALKTHROUGH_web720.mp4', '/video/walkthrough-poster.jpg', '/video/walkthrough.mp4'];
+const SHARE_URL = new URL('/?src=share', SITE_URL).href;
 const w = en.walkthrough;
 
 const parts = (page: Page) => {
@@ -18,6 +22,8 @@ const parts = (page: Page) => {
     video: page.getByLabel(w.videoLabel),
     playButton: player.locator('[data-video-play]'),
     soundButton: player.locator('[data-video-sound]'),
+    shareButton: player.locator('[data-video-share]'),
+    shareStatus: player.locator('[data-video-share-status]'),
     progress: player.locator('.walkthrough__progress'),
     progressBar: player.locator('[data-video-progress]'),
   };
@@ -93,7 +99,7 @@ test('13b. Content-Security-Policy: poster and video load and play, no violation
   expect(cspConsoleErrors()).toEqual([]);
 });
 
-test('14. walkthrough: placement, no browser controls, only our two buttons, 9:16 at every width', async ({ page }) => {
+test('14. walkthrough: placement, no browser controls, only our three buttons, 9:16 at every width', async ({ page }) => {
   // Layout only: measured at rest, not mid-reveal (the frame scales in from 0.96 with motion on).
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -103,7 +109,7 @@ test('14. walkthrough: placement, no browser controls, only our two buttons, 9:1
   await expect(page.getByRole('heading', { level: 2, name: w.title })).toBeVisible();
   await expect(page.getByText(w.note, { exact: true })).toBeVisible();
 
-  const { player, video, playButton, soundButton, progress } = parts(page);
+  const { player, video, playButton, soundButton, shareButton, progress } = parts(page);
   expect(
     await video.evaluate((v: HTMLVideoElement) => ({
       tag: v.tagName,
@@ -128,12 +134,13 @@ test('14. walkthrough: placement, no browser controls, only our two buttons, 9:1
     poster: POSTER_PATH,
   });
 
-  // Only two controls, both real buttons. Before it plays, only the play button shows.
-  await expect(player.locator('button')).toHaveCount(2);
+  // Only three controls, all real buttons. Before it plays, only the play button shows.
+  await expect(player.locator('button')).toHaveCount(3);
   await expect(player.locator('a, input, select, textarea, [tabindex]')).toHaveCount(0);
   await expect(playButton).toBeVisible();
   await expect(playButton).toHaveAttribute('aria-label', w.play);
   await expect(soundButton).toBeHidden();
+  await expect(shareButton).toBeHidden();
   const playBox = (await playButton.boundingBox())!;
   expect(Math.min(playBox.width, playBox.height)).toBeGreaterThanOrEqual(44);
 
@@ -156,6 +163,7 @@ test('14. walkthrough: placement, no browser controls, only our two buttons, 9:1
     expect(res.status(), path).toBe(200);
     expect(res.headers()['content-type'], path).toContain(type);
   }
+  for (const path of OLD_PATHS) expect((await page.request.get(path)).status(), path).toBe(404);
 
   // Phone: the full column (390 minus 20px padding each side). Desktop: about 360px, centred.
   for (const [viewport, width] of [
@@ -196,7 +204,8 @@ test('15. on screen: plays muted with "Tap for sound"; pauses off screen, plays 
   await expect(soundButton).toHaveText(w.tapForSound);
   await expect(soundButton).toHaveAttribute('aria-label', w.tapForSound);
   await expect(playButton).toHaveAttribute('aria-label', w.pause);
-  await expect(player.getByRole('button')).toHaveCount(2);
+  await expect(player.getByRole('button')).toHaveCount(3); // play/pause, sound, share
+  await expect(parts(page).shareButton).toBeVisible();
   const soundBox = (await soundButton.boundingBox())!;
   expect(Math.min(soundBox.width, soundBox.height)).toBeGreaterThanOrEqual(44);
 
@@ -318,6 +327,15 @@ test('19. at the end: replay button, no restart on its own; replay starts from t
   await expect.poll(async () => (await videoState(page)).ended, { timeout: 10_000 }).toBe(true);
   await expect(playButton).toHaveAttribute('aria-label', w.replay);
   await expect(playButton).toHaveCSS('opacity', '1');
+  // Replay sits low, below the ending's lines, and above the Share and sound pills.
+  const [frame, replay, share] = [
+    (await parts(page).player.boundingBox())!,
+    (await playButton.boundingBox())!,
+    (await parts(page).shareButton.boundingBox())!,
+  ];
+  expect(replay.y - frame.y).toBeGreaterThan(frame.height * 0.75);
+  expect(replay.y + replay.height).toBeLessThan(share.y);
+  expect(replay.x + replay.width / 2).toBeCloseTo(frame.x + frame.width / 2, 0);
   const full = (await progress.boundingBox())!.width;
   await expect.poll(async () => (await progressBar.boundingBox())!.width).toBeCloseTo(full, 0);
 
@@ -374,4 +392,99 @@ test('20b. on a phone the video is already near, but nothing downloads while the
   await page.waitForLoadState('load');
   await expect.poll(() => preloadOf(page)).toBe('auto');
   await expect.poll(() => statuses.length).toBeGreaterThan(0);
+});
+
+// ---------- Share ("Send them this.") ----------
+
+/** Records navigator.share calls; `outcome` says what the share sheet does. */
+async function stubShareSheet(page: Page, outcome: 'shared' | 'closed' | 'missing') {
+  await page.addInitScript((outcome) => {
+    const calls: unknown[] = [];
+    (window as unknown as { shareCalls: unknown[] }).shareCalls = calls;
+    if (outcome === 'missing') {
+      Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true });
+      return;
+    }
+    Object.defineProperty(Navigator.prototype, 'share', {
+      configurable: true,
+      value: (data: unknown) => {
+        calls.push(data);
+        return outcome === 'shared' ? Promise.resolve() : Promise.reject(new DOMException('closed', 'AbortError'));
+      },
+    });
+  }, outcome);
+}
+const shareCalls = (page: Page) => page.evaluate(() => (window as unknown as { shareCalls: unknown[] }).shareCalls);
+const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+
+/** Plays the video so its buttons show, then pauses it (a still frame for the checks). */
+async function startThenPause(page: Page) {
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  await parts(page).playButton.click();
+  await expectPaused(page);
+}
+
+test.describe('share on a computer', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  test('21. beside the sound button once it plays; a click copies the ?src=share link and says "Link copied"', async ({ page }) => {
+    await stubShareSheet(page, 'shared'); // available, but a computer copies instead
+    await page.goto('/');
+    const { shareButton, soundButton, shareStatus } = parts(page);
+    await startThenPause(page);
+
+    // Same style and line as the sound button, at the other corner, not overlapping.
+    await expect(shareButton).toBeVisible();
+    await expect(shareButton).toHaveText(w.share);
+    const [share, sound] = [(await shareButton.boundingBox())!, (await soundButton.boundingBox())!];
+    expect(share.y).toBeCloseTo(sound.y, 0);
+    expect(share.height).toBeCloseTo(sound.height, 0);
+    expect(share.height).toBeGreaterThanOrEqual(44);
+    expect(share.x + share.width).toBeLessThan(sound.x);
+    const look = (el: Element) => {
+      const s = getComputedStyle(el);
+      return [s.borderRadius, s.borderColor, s.backgroundColor, s.fontSize, s.fontWeight].join(' ');
+    };
+    expect(await shareButton.evaluate(look)).toBe(await soundButton.evaluate(look));
+
+    await shareButton.click();
+    await expect(shareButton).toHaveText(w.linkCopied);
+    await expect(shareStatus).toHaveText(w.linkCopied);
+    expect(await clipboardText(page)).toBe(SHARE_URL);
+    expect(await shareCalls(page)).toEqual([]);
+    expect((await videoState(page)).paused).toBe(true); // the click did not reach the video
+    await expect(shareButton).toHaveText(w.share, { timeout: 5000 });
+    await expect(shareStatus).toHaveText('');
+  });
+});
+
+test.describe('share on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, permissions: ['clipboard-read', 'clipboard-write'] });
+
+  test('21b. opens the share sheet with the ?src=share link', async ({ page }) => {
+    await stubShareSheet(page, 'shared');
+    await page.goto('/');
+    await startThenPause(page);
+    await parts(page).shareButton.tap();
+    await expect.poll(() => shareCalls(page)).toEqual([{ title: await page.title(), url: SHARE_URL }]);
+    await expect(parts(page).shareButton).toHaveText(w.share); // nothing copied
+  });
+
+  test('21c. closing the share sheet does nothing; with no share sheet it copies instead', async ({ page }) => {
+    await stubShareSheet(page, 'closed');
+    await page.goto('/');
+    await startThenPause(page);
+    await parts(page).shareButton.tap();
+    await expect.poll(async () => (await shareCalls(page)).length).toBe(1);
+    await page.waitForTimeout(300);
+    await expect(parts(page).shareButton).toHaveText(w.share);
+
+    await stubShareSheet(page, 'missing');
+    await page.reload();
+    await startThenPause(page);
+    await parts(page).shareButton.tap();
+    await expect(parts(page).shareButton).toHaveText(w.linkCopied);
+    expect(await clipboardText(page)).toBe(SHARE_URL);
+  });
 });

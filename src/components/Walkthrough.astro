@@ -1,14 +1,18 @@
 ---
+import { SITE_URL } from '../config.ts';
 import { t } from '../content/index.ts';
 import RevealText from './RevealText.astro';
 
 // The walkthrough video: the one approved place where the site shows the app.
 // Captions are burned in, so it works with the sound off.
 // Without JavaScript the browser's own controls show. With it, src/scripts/walkthrough.ts removes
-// them, shows the two buttons below and plays the video muted while it is on screen.
+// them, shows the buttons below and plays the video muted while it is on screen.
 // 720 × 1280 at about half the bitrate of full HD, so it plays smoothly on slow connections.
-const VIDEO_SRC = '/video/BMU_WALKTHROUGH_web720.mp4';
-const POSTER_SRC = '/video/walkthrough-poster.jpg';
+// A new cut gets a new file name (_v2, _v3 …), so no browser keeps showing a cached old one.
+const VIDEO_SRC = '/video/BMU_WALKTHROUGH_web720_v2.mp4';
+const POSTER_SRC = '/video/walkthrough-poster-v2.jpg';
+// The video ends with "Send them this.": the Share button sends the site, tagged so signups show it.
+const SHARE_URL = new URL('/?src=share', SITE_URL).href;
 const w = t.walkthrough;
 ---
 
@@ -26,6 +30,9 @@ const w = t.walkthrough;
         data-label-replay={w.replay}
         data-label-tap-for-sound={w.tapForSound}
         data-label-mute={w.mute}
+        data-label-share={w.share}
+        data-label-link-copied={w.linkCopied}
+        data-share-url={SHARE_URL}
       >
         {/* preload="none" keeps the page light; the script switches it to "auto" once the video is near. */}
         <video
@@ -99,6 +106,26 @@ const w = t.walkthrough;
             </svg>
             <span class="video-sound__text">{w.tapForSound}</span>
           </button>
+
+          {/* Phones: the share sheet. Elsewhere: copies the link and says so (also to screen readers). */}
+          <button type="button" class="video-share" data-video-share>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 14.5v-11"></path>
+              <path d="m8 7.5 4-4 4 4"></path>
+              <path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"></path>
+            </svg>
+            <span data-video-share-text>{w.share}</span>
+          </button>
+          <span class="sr-only" role="status" data-video-share-status></span>
 
           {/* How much is left. Not clickable: no seeking. */}
           <div class="walkthrough__progress" aria-hidden="true">

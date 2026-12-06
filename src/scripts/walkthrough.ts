@@ -1,5 +1,5 @@
-// Walkthrough video: two buttons instead of the browser's controls (play/pause and sound), a progress
-// line, and muted autoplay while at least half of the video is on screen.
+// Walkthrough video: our buttons instead of the browser's controls (play/pause and sound, plus Share),
+// a progress line, and muted autoplay while at least half of the video is on screen.
 // No copy lives here: the button labels come from the page (strings file via Astro).
 
 type PlayResult = 'played' | 'refused' | 'interrupted';
@@ -22,12 +22,18 @@ function setUp(player: HTMLElement) {
   const playButton = $<HTMLButtonElement>('[data-video-play]');
   const soundButton = $<HTMLButtonElement>('[data-video-sound]');
   const progress = $<HTMLElement>('[data-video-progress]');
+  const shareButton = $<HTMLButtonElement>('[data-video-share]');
+  const shareText = $<HTMLElement>('[data-video-share-text]');
+  const shareStatus = $<HTMLElement>('[data-video-share-status]');
+  const shareUrl = player.dataset.shareUrl ?? '';
   const labels = {
     play: player.dataset.labelPlay ?? '',
     pause: player.dataset.labelPause ?? '',
     replay: player.dataset.labelReplay ?? '',
     tapForSound: player.dataset.labelTapForSound ?? '',
     mute: player.dataset.labelMute ?? '',
+    share: player.dataset.labelShare ?? '',
+    linkCopied: player.dataset.labelLinkCopied ?? '',
   };
 
   /** The visitor paused it themselves: never start it again for them. */
@@ -106,6 +112,63 @@ function setUp(player: HTMLElement) {
     video.muted = !video.muted;
     wantsSound = !video.muted;
   });
+
+  // ---------- Share ("Send them this.") ----------
+
+  /** Phones and tablets (touch, no mouse): the share sheet. Anything else copies the link. */
+  const touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)');
+  let copiedTimer = 0;
+
+  async function share() {
+    if (touchOnly.matches && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: document.title, url: shareUrl });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return; // sheet closed
+        // Not allowed here (e.g. blocked in this browser): copy the link instead.
+      }
+    }
+    if (await copy(shareUrl)) showCopied();
+  }
+
+  async function copy(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // No Clipboard API or no permission: select it in a hidden field and copy that.
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.readOnly = true;
+      field.className = 'sr-only';
+      document.body.append(field);
+      field.focus({ preventScroll: true });
+      field.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      field.remove();
+      shareButton.focus({ preventScroll: true });
+      return copied;
+    }
+  }
+
+  /** "Link copied" on the button for a moment, and said once to screen readers. */
+  function showCopied() {
+    shareText.textContent = labels.linkCopied;
+    shareStatus.textContent = labels.linkCopied;
+    window.clearTimeout(copiedTimer);
+    copiedTimer = window.setTimeout(() => {
+      shareText.textContent = labels.share;
+      shareStatus.textContent = '';
+    }, 2500);
+  }
+
+  shareButton.addEventListener('click', () => void share());
 
   video.addEventListener('play', () => {
     player.dataset.started = '';

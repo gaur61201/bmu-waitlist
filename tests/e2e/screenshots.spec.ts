@@ -85,6 +85,15 @@ for (const { width, height } of [
       await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
       await page.mouse.move(0, 0); // no hover colour on the play button
       await section.screenshot({ path: `${DIR}/${size}-walkthrough-paused.png`, animations: 'disabled' });
+
+      // The ending ("Send them this.") with the replay and Share buttons.
+      await video.evaluate((v: HTMLVideoElement) => {
+        v.currentTime = Math.max(0, v.duration - 0.6);
+        return v.play();
+      });
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.ended), { timeout: 10_000 }).toBe(true);
+      await expect(section.locator('[data-video-share]')).toBeVisible();
+      await section.screenshot({ path: `${DIR}/${size}-walkthrough-ended.png`, animations: 'disabled' });
     });
   });
 }

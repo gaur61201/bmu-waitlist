@@ -74,6 +74,15 @@ test('2. investor happy path from ?src=linkedin: row has src = linkedin', async 
   });
 });
 
+test('2b. arriving from the video\'s Share link (?src=share): row has src = share', async ({ page, mock }) => {
+  await open(page, '/?src=share');
+  await fillFounder(page, { email: uniqueEmail('shared') });
+  await passTimeCheck(page);
+  await form(page).submit.click();
+  await expectSuccess(page);
+  expect(mock.rows()[0].src).toBe('share');
+});
+
 test('3. empty submit shows every error and focuses the first one', async ({ page, mock }) => {
   await open(page, '/');
   const f = form(page);

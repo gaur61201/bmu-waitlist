@@ -684,16 +684,24 @@ a.wordmark:hover {
   display: block;
 }
 
+/* At the end, replay moves down into the empty band above the pills, so it doesn't cover the last
+   lines ("Know a founder? Or an investor? Send them this."). */
+[data-state='ended'] .video-play {
+  inset-block-start: auto;
+  inset-block-end: 80px;
+}
+
 /* While playing it stays in place for the keyboard, but is only seen when focused. */
 [data-state='playing'] .video-play:not(:focus-visible) {
   opacity: 0;
 }
 
-/* Sound: bottom corner. "Tap for sound" while muted, just the icon once the sound is on. */
-.video-sound {
+/* Two pills along the bottom edge. Sound, at the end: "Tap for sound" while muted, just the icon
+   once the sound is on. Share, at the start: "Share", briefly "Link copied". */
+.video-sound,
+.video-share {
   position: absolute;
   inset-block-end: 14px;
-  inset-inline-end: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -712,11 +720,21 @@ a.wordmark:hover {
   line-height: 1;
 }
 
-.video-sound:hover {
+.video-sound {
+  inset-inline-end: 12px;
+}
+
+.video-share {
+  inset-inline-start: 12px;
+}
+
+.video-sound:hover,
+.video-share:hover {
   border-color: var(--gold);
 }
 
-.video-sound svg {
+.video-sound svg,
+.video-share svg {
   flex: none;
   inline-size: 20px;
   block-size: 20px;
@@ -760,6 +778,7 @@ a.wordmark:hover {
 
 /* Before it first plays: just the poster and the play button. */
 .walkthrough__player:not([data-started]) .video-sound,
+.walkthrough__player:not([data-started]) .video-share,
 .walkthrough__player:not([data-started]) .walkthrough__progress {
   display: none;
 }
