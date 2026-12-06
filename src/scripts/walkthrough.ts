@@ -40,18 +40,22 @@ function setUp(player: HTMLElement) {
   let pausedByVisitor = false;
   /** The visitor turned the sound on: keep it on for the rest of the visit. */
   let wantsSound = false;
-  /** The browser refused to start it on its own (e.g. iPhone Low Power Mode): stop trying. */
-  let autoplayRefused = false;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const saveData = () =>
     (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-  const mayAutoplay = () => !reducedMotion.matches && !saveData() && !autoplayRefused;
+  const mayAutoplay = () => !reducedMotion.matches && !saveData();
 
   // Swap the browser's controls for ours. (Without JavaScript the browser's controls stay.)
   video.controls = false;
-  video.muted = true;
+  muteForAutoplay();
   controls.hidden = false;
+
+  /** Muted both ways (attribute and state), as iPhones want before a play() without a tap. */
+  function muteForAutoplay() {
+    video.defaultMuted = true;
+    video.muted = true;
+  }
 
   function render() {
     const state = video.ended ? 'ended' : video.paused ? 'paused' : 'playing';
@@ -80,15 +84,20 @@ function setUp(player: HTMLElement) {
     }
   }
 
+  /**
+   * Runs straight from the IntersectionObserver callback, so play() is called in that same task.
+   * Muted unless the visitor turned the sound on. If the browser refuses (e.g. iPhone Low Power
+   * Mode), the play button shows, and it tries again the next time the video comes on screen.
+   */
   async function autoplay() {
-    video.muted = !wantsSound;
-    let result = await play();
+    if (wantsSound) video.muted = false;
+    else muteForAutoplay();
+    const result = await play();
     if (result === 'refused' && !video.muted) {
       // Sound not allowed without a tap: play muted instead ("Tap for sound" shows again).
-      video.muted = true;
-      result = await play();
+      muteForAutoplay();
+      await play();
     }
-    if (result === 'refused') autoplayRefused = true;
     render();
   }
 
@@ -179,7 +188,8 @@ function setUp(player: HTMLElement) {
   video.addEventListener('durationchange', renderProgress);
 
   // Play muted while at least half of it is on screen; pause once it is fully off screen.
-  // Never starts again after the visitor paused it or after it ended.
+  // Never starts again after the visitor paused it or after it ended. play() is called right here,
+  // in the observer's callback (no timer or await in between).
   new IntersectionObserver(
     ([entry]) => {
       if (!entry) return;

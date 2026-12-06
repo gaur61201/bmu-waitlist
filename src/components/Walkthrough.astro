@@ -34,7 +34,9 @@ const w = t.walkthrough;
         data-label-link-copied={w.linkCopied}
         data-share-url={SHARE_URL}
       >
-        {/* preload="none" keeps the page light; the script switches it to "auto" once the video is near. */}
+        {/* preload="none" keeps the page light; the script switches it to "auto" once the video is near.
+            muted and playsinline must be in the HTML itself: iPhones only play a video on their own
+            (without a tap) if it is muted and plays in the page, not full screen. */}
         <video
           class="walkthrough__video"
           src={VIDEO_SRC}
@@ -43,6 +45,7 @@ const w = t.walkthrough;
           controlslist="nodownload noplaybackrate noremoteplayback"
           disablepictureinpicture
           disableremoteplayback
+          muted
           playsinline
           preload="none"
           width="720"

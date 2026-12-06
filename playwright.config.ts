@@ -22,6 +22,13 @@ export default defineConfig({
       // with test.use({ reducedMotion: 'no-preference' }).
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' },
     },
+    {
+      // Safari's engine with an iPhone profile (touch, mobile), for the video tests: autoplay rules
+      // differ most on iPhones.
+      name: 'webkit-iphone',
+      testMatch: /walkthrough\.spec\.ts/,
+      use: { ...devices['iPhone 13'], reducedMotion: 'reduce' },
+    },
   ],
   webServer: {
     command: `npm run build && npx astro preview --port ${SITE_PORT} --host 127.0.0.1`,

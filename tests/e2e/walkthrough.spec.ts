@@ -1,5 +1,7 @@
 // The walkthrough video: placement, our buttons instead of the browser's controls, muted autoplay on
 // screen, every case where it must not start on its own, and the Share button.
+// Runs in Chromium and in WebKit (Safari's engine) with an iPhone profile; see playwright.config.ts.
+// Playwright's WebKit on Windows does not apply the iPhone's autoplay rules, so test 15c imitates them.
 import type { Page } from '@playwright/test';
 import { SITE_URL } from '../../src/config.ts';
 import { en, expect, test, watchCsp } from './fixtures.ts';
@@ -41,8 +43,15 @@ const videoState = (page: Page) =>
 const scrollToVideo = (page: Page) =>
   parts(page).player.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 
-/** Back to the top of the page: the video is fully off screen. */
-const scrollAway = (page: Page) => page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+/**
+ * Back to the top of the page: the video is fully off screen. Waits two frames so the page has seen
+ * it leave (WebKit may otherwise skip straight to the next scroll, as if it never left).
+ */
+const scrollAway = (page: Page) =>
+  page.evaluate(async () => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  });
 
 /** Only `share` of the video's height on screen, at the bottom of the viewport. */
 const scrollToShowShare = (page: Page, share: number) =>
@@ -70,7 +79,11 @@ async function expectStaysPaused(page: Page) {
   expect((await videoState(page)).paused).toBe(true);
 }
 
-/** Statuses of every response for the video file. */
+/**
+ * Statuses of every response for the video file. Only Chromium reports media responses to
+ * Playwright, so what downloads is checked there. Playwright's WebKit (Windows) also loads media
+ * whatever preload says, so in WebKit the tests check our preload value only.
+ */
 function videoResponses(page: Page) {
   const statuses: number[] = [];
   page.on('response', (r) => {
@@ -79,7 +92,7 @@ function videoResponses(page: Page) {
   return statuses;
 }
 
-test('13b. Content-Security-Policy: poster and video load and play, no violations', async ({ page }) => {
+test('13b. Content-Security-Policy: poster and video load and play, no violations', async ({ page, browserName }) => {
   const { violations, cspConsoleErrors } = await watchCsp(page);
   const statuses = videoResponses(page);
   const poster = page.waitForResponse((r) => new URL(r.url()).pathname === POSTER_PATH);
@@ -89,8 +102,10 @@ test('13b. Content-Security-Policy: poster and video load and play, no violation
 
   await scrollToVideo(page);
   await expectPlaying(page);
-  expect(statuses.length).toBeGreaterThan(0);
-  expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+  if (browserName === 'chromium') {
+    expect(statuses.length).toBeGreaterThan(0);
+    expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+  }
 
   // The progress line moves (its width is set through the CSSOM, which the policy allows).
   await expect.poll(() => parts(page).progressBar.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(0);
@@ -114,8 +129,10 @@ test('14. walkthrough: placement, no browser controls, only our three buttons, 9
     await video.evaluate((v: HTMLVideoElement) => ({
       tag: v.tagName,
       controls: v.controls,
-      controlsList: [...v.controlsList].sort(),
-      disablePictureInPicture: v.disablePictureInPicture,
+      controlsList: v.getAttribute('controlslist'),
+      muted: v.muted,
+      mutedAttribute: v.defaultMuted,
+      disablePictureInPicture: v.hasAttribute('disablepictureinpicture'),
       playsInline: v.playsInline,
       autoplayAttribute: v.autoplay,
       loop: v.loop,
@@ -125,7 +142,9 @@ test('14. walkthrough: placement, no browser controls, only our three buttons, 9
   ).toEqual({
     tag: 'VIDEO',
     controls: false,
-    controlsList: ['nodownload', 'noplaybackrate', 'noremoteplayback'],
+    controlsList: 'nodownload noplaybackrate noremoteplayback',
+    muted: true,
+    mutedAttribute: true,
     disablePictureInPicture: true,
     playsInline: true,
     autoplayAttribute: false,
@@ -241,6 +260,40 @@ test('15b. one tap on "Tap for sound" keeps the sound on for the rest of the vis
   await expect(soundButton).toHaveAttribute('aria-label', w.tapForSound);
 });
 
+test('15c. iPhone rules: muted and playsinline are in the HTML from the start, and it still autoplays', async ({ page }) => {
+  // The page as served, before any script runs.
+  const html = await (await page.request.get('/')).text();
+  const tag = html.match(/<video\b[^>]*>/)?.[0] ?? '';
+  expect(tag).toMatch(/\smuted[\s>]/);
+  expect(tag).toMatch(/\splaysinline[\s>]/);
+
+  // Like iOS Safari: play() without a tap is refused unless the video is muted, and was muted and
+  // set to play in the page by the HTML itself (not added later by a script).
+  await page.addInitScript(() => {
+    const fromHtml = new WeakSet<HTMLMediaElement>();
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLVideoElement && node.hasAttribute('muted') && node.hasAttribute('playsinline')) {
+            fromHtml.add(node);
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!this.muted || !fromHtml.has(this)) return Promise.reject(new DOMException('Refused', 'NotAllowedError'));
+      return play.call(this);
+    };
+  });
+  await page.goto('/');
+
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  expect((await videoState(page)).muted).toBe(true);
+  await expect(parts(page).playButton).toHaveAttribute('aria-label', w.pause);
+});
+
 test('16. paused by the visitor (button or a tap on the video): never starts again on its own', async ({ page }) => {
   for (const how of ['button', 'tap on the video'] as const) {
     await page.goto('/');
@@ -314,6 +367,27 @@ test('18. play() refused (e.g. iPhone Low Power Mode): the play button shows, no
   expect(errors).toEqual([]);
 });
 
+test('18b. refused once: the play button shows, and it tries again the next time it comes on screen', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    let refusals = 1;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (refusals-- > 0) return Promise.reject(new DOMException('Refused', 'NotAllowedError'));
+      return play.call(this);
+    };
+  });
+  await page.goto('/');
+
+  await scrollToVideo(page);
+  await expectStaysPaused(page);
+  await expect(parts(page).playButton).toHaveAttribute('aria-label', w.play);
+
+  await scrollAway(page);
+  await scrollToVideo(page);
+  await expectPlaying(page);
+  expect((await videoState(page)).muted).toBe(true);
+});
+
 test('19. at the end: replay button, no restart on its own; replay starts from the beginning', async ({ page }) => {
   await page.goto('/');
   const { video, playButton, progress, progressBar } = parts(page);
@@ -351,7 +425,7 @@ test('19. at the end: replay button, no restart on its own; replay starts from t
 
 const preloadOf = (page: Page) => parts(page).video.evaluate((v: HTMLVideoElement) => v.preload);
 
-test('20. buffering starts once the video is within about 800px of the screen, not before', async ({ page }) => {
+test('20. buffering starts once the video is within about 800px of the screen, not before', async ({ page, browserName }) => {
   // The page ships with preload="none".
   const html = await (await page.request.get('/')).text();
   expect(html).toMatch(/<video[^>]*preload="none"/);
@@ -369,14 +443,16 @@ test('20. buffering starts once the video is within about 800px of the screen, n
   // Scroll until it is about 700px below the screen: buffering starts while it is still off screen.
   await page.evaluate((g) => window.scrollBy({ top: g - 700, behavior: 'instant' }), gap);
   await expect.poll(() => preloadOf(page)).toBe('auto');
-  await expect.poll(() => statuses.length).toBeGreaterThan(0);
-  expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+  if (browserName === 'chromium') {
+    await expect.poll(() => statuses.length).toBeGreaterThan(0);
+    expect(statuses.every((s) => s === 200 || s === 206)).toBe(true);
+  }
   expect((await videoState(page)).paused).toBe(true);
   // HAVE_FUTURE_DATA or better: enough is buffered to start playing smoothly.
   await expect.poll(() => parts(page).video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(3);
 });
 
-test('20b. on a phone the video is already near, but nothing downloads while the page is still loading', async ({ page }) => {
+test('20b. on a phone the video is already near, but nothing downloads while the page is still loading', async ({ page, browserName }) => {
   const statuses = videoResponses(page);
   // Hold back the page's load event for a moment by slowing the fonts.
   await page.route('**/*.woff2', async (route) => {
@@ -391,7 +467,7 @@ test('20b. on a phone the video is already near, but nothing downloads while the
 
   await page.waitForLoadState('load');
   await expect.poll(() => preloadOf(page)).toBe('auto');
-  await expect.poll(() => statuses.length).toBeGreaterThan(0);
+  if (browserName === 'chromium') await expect.poll(() => statuses.length).toBeGreaterThan(0);
 });
 
 // ---------- Share ("Send them this.") ----------
@@ -416,6 +492,9 @@ async function stubShareSheet(page: Page, outcome: 'shared' | 'closed' | 'missin
 }
 const shareCalls = (page: Page) => page.evaluate(() => (window as unknown as { shareCalls: unknown[] }).shareCalls);
 const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+/** Clipboard access for the checks: Chromium only (Playwright can't grant or read it in WebKit). */
+const clipboardPermissions = async ({ browserName }: { browserName: string }, use: (p: string[]) => Promise<void>) =>
+  use(browserName === 'chromium' ? ['clipboard-read', 'clipboard-write'] : []);
 
 /** Plays the video so its buttons show, then pauses it (a still frame for the checks). */
 async function startThenPause(page: Page) {
@@ -426,9 +505,10 @@ async function startThenPause(page: Page) {
 }
 
 test.describe('share on a computer', () => {
-  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+  // A mouse, no touch screen (in the WebKit project: Safari on a Mac).
+  test.use({ hasTouch: false, isMobile: false, permissions: clipboardPermissions });
 
-  test('21. beside the sound button once it plays; a click copies the ?src=share link and says "Link copied"', async ({ page }) => {
+  test('21. beside the sound button once it plays; a click copies the ?src=share link and says "Link copied"', async ({ page, browserName }) => {
     await stubShareSheet(page, 'shared'); // available, but a computer copies instead
     await page.goto('/');
     const { shareButton, soundButton, shareStatus } = parts(page);
@@ -451,7 +531,7 @@ test.describe('share on a computer', () => {
     await shareButton.click();
     await expect(shareButton).toHaveText(w.linkCopied);
     await expect(shareStatus).toHaveText(w.linkCopied);
-    expect(await clipboardText(page)).toBe(SHARE_URL);
+    if (browserName === 'chromium') expect(await clipboardText(page)).toBe(SHARE_URL);
     expect(await shareCalls(page)).toEqual([]);
     expect((await videoState(page)).paused).toBe(true); // the click did not reach the video
     await expect(shareButton).toHaveText(w.share, { timeout: 5000 });
@@ -460,7 +540,7 @@ test.describe('share on a computer', () => {
 });
 
 test.describe('share on a phone', () => {
-  test.use({ hasTouch: true, isMobile: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  test.use({ hasTouch: true, isMobile: true, permissions: clipboardPermissions });
 
   test('21b. opens the share sheet with the ?src=share link', async ({ page }) => {
     await stubShareSheet(page, 'shared');
@@ -471,7 +551,7 @@ test.describe('share on a phone', () => {
     await expect(parts(page).shareButton).toHaveText(w.share); // nothing copied
   });
 
-  test('21c. closing the share sheet does nothing; with no share sheet it copies instead', async ({ page }) => {
+  test('21c. closing the share sheet does nothing; with no share sheet it copies instead', async ({ page, browserName }) => {
     await stubShareSheet(page, 'closed');
     await page.goto('/');
     await startThenPause(page);
@@ -485,6 +565,6 @@ test.describe('share on a phone', () => {
     await startThenPause(page);
     await parts(page).shareButton.tap();
     await expect(parts(page).shareButton).toHaveText(w.linkCopied);
-    expect(await clipboardText(page)).toBe(SHARE_URL);
+    if (browserName === 'chromium') expect(await clipboardText(page)).toBe(SHARE_URL);
   });
 });
