@@ -370,6 +370,38 @@ a.wordmark:hover {
   }
 }
 
+/* ---------- Walkthrough video ---------- */
+
+.walkthrough {
+  padding-block: 56px;
+  border-block-start: 1px solid var(--border);
+}
+
+/* Heading and video share one column: full width on phones, about 360px and centred on wider screens. */
+.walkthrough__inner {
+  max-inline-size: 360px;
+  margin-inline: auto;
+}
+
+.walkthrough__note {
+  margin-block-start: 8px;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+/* aspect-ratio reserves the 9:16 space before anything loads, so nothing shifts. */
+.walkthrough__video {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 9 / 16;
+  margin-block-start: 20px;
+  object-fit: cover;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
 /* ---------- Join section ---------- */
 
 .join {
@@ -378,6 +410,7 @@ a.wordmark:hover {
   scroll-margin-block-start: 8px;
 }
 
+.walkthrough h2,
 .join h2 {
   font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2rem);
 }

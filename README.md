@@ -13,6 +13,7 @@ Needs Node 22.23.4 or newer.
 | Name, site URL, contact email, endpoint, flags | `src/config.ts` (only here) |
 | All visible English text | `src/content/en.ts` |
 | Design tokens and styles | `src/styles/global.css` |
+| Walkthrough video and its poster | `public/video/`, shown by `src/components/Walkthrough.astro` |
 | Form logic | `src/scripts/signup.ts`, rules in `src/lib/validate.ts` |
 | Signup endpoint (paste into Google) | `apps-script/Code.gs`, steps in `apps-script/README.md` |
 | Local stand-in for that endpoint | `scripts/mock-endpoint.mjs` |

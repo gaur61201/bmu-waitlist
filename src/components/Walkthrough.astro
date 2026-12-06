@@ -1,0 +1,29 @@
+---
+import { t } from '../content/index.ts';
+
+// The walkthrough video: the one approved place where the site shows the app.
+// Captions are burned in, so it also works with the sound off.
+const VIDEO_SRC = '/video/walkthrough.mp4';
+const POSTER_SRC = '/video/walkthrough-poster.jpg';
+---
+
+<section class="walkthrough" aria-labelledby="walkthrough-title">
+  <div class="container">
+    <div class="walkthrough__inner">
+      <h2 id="walkthrough-title">{t.walkthrough.title}</h2>
+      <p class="walkthrough__note">{t.walkthrough.note}</p>
+      {/* No autoplay and preload="none": nothing downloads until someone presses play. */}
+      <video
+        class="walkthrough__video"
+        src={VIDEO_SRC}
+        poster={POSTER_SRC}
+        controls
+        playsinline
+        preload="none"
+        width="1080"
+        height="1920"
+        aria-label={t.walkthrough.videoLabel}
+      ></video>
+    </div>
+  </div>
+</section>

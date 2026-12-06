@@ -3,11 +3,13 @@ import Base from '../layouts/Base.astro';
 import Hero from '../components/Hero.astro';
 import Points from '../components/Points.astro';
 import SignupForm from '../components/SignupForm.astro';
+import Walkthrough from '../components/Walkthrough.astro';
 import { t } from '../content/index.ts';
 ---
 
 <Base title={t.meta.homeTitle} path="/">
   <Hero />
   <Points />
+  <Walkthrough />
   <SignupForm />
 </Base>

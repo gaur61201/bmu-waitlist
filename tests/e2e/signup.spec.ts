@@ -12,6 +12,7 @@ import {
   test,
   uniqueEmail,
 } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 import { MOCK_PORT } from './ports.ts';
 
 test('1. founder happy path: success shows and the row is saved with src', async ({ page, mock }) => {
@@ -372,8 +373,8 @@ test('12. keyboard: Tab moves through the whole form in order', async ({ page })
   await expect(f.radio(en.form.investorTypes.family_office)).toBeChecked();
 });
 
-test('13. Content-Security-Policy: every page works with no violations', async ({ page, mock }) => {
-  // Collect violations from the first byte; init scripts are not themselves subject to the page's CSP.
+/** Collects CSP violations from the first byte (init scripts are not subject to the page's CSP). */
+async function watchCsp(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = [];
     (window as unknown as { cspViolations: string[] }).cspViolations = seen;
@@ -383,7 +384,19 @@ test('13. Content-Security-Policy: every page works with no violations', async (
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
   });
-  const violations = () => page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations);
+  return {
+    violations: () => page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations),
+    cspConsoleErrors: () => consoleErrors.filter((t) => /content security policy/i.test(t)),
+  };
+}
+
+const VIDEO_PATH = '/video/walkthrough.mp4';
+const POSTER_PATH = '/video/walkthrough-poster.jpg';
+const walkthroughVideo = (page: Page) => page.getByLabel(en.walkthrough.videoLabel);
+const box = async (page: Page) => (await walkthroughVideo(page).boundingBox())!;
+
+test('13. Content-Security-Policy: every page works with no violations', async ({ page, mock }) => {
+  const { violations, cspConsoleErrors } = await watchCsp(page);
 
   for (const path of ['/privacy/', '/no-such-page/']) {
     await page.goto(path);
@@ -411,5 +424,95 @@ test('13. Content-Security-Policy: every page works with no violations', async (
   expect(mock.rows()).toHaveLength(1);
 
   expect(await violations()).toEqual([]);
-  expect(consoleErrors.filter((t) => /content security policy/i.test(t))).toEqual([]);
+  expect(cspConsoleErrors()).toEqual([]);
+});
+
+test('13b. Content-Security-Policy: the walkthrough poster and video load and play', async ({ page }) => {
+  const { violations, cspConsoleErrors } = await watchCsp(page);
+  const videoStatuses: number[] = [];
+  page.on('response', (r) => {
+    if (new URL(r.url()).pathname === VIDEO_PATH) videoStatuses.push(r.status());
+  });
+  const poster = page.waitForResponse((r) => new URL(r.url()).pathname === POSTER_PATH);
+
+  await page.goto('/');
+  expect((await poster).status()).toBe(200);
+  const video = walkthroughVideo(page);
+  await video.scrollIntoViewIfNeeded();
+  const before = await box(page);
+
+  // preload="none": nothing of the video downloads until someone presses play.
+  expect(videoStatuses).toEqual([]);
+
+  // Muted only so the test browser lets it start without a real tap.
+  await video.evaluate((v: HTMLVideoElement) => {
+    v.muted = true;
+    return v.play();
+  });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.5);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.error)).toBeNull();
+  expect(videoStatuses.length).toBeGreaterThan(0);
+  expect(videoStatuses.every((s) => s === 200 || s === 206)).toBe(true);
+
+  // The 9:16 box was there before loading, so playing moves nothing.
+  expect(await box(page)).toEqual(before);
+
+  expect(await violations()).toEqual([]);
+  expect(cspConsoleErrors()).toEqual([]);
+});
+
+test('14. walkthrough: between the points and the form, set up right, 9:16 at every width', async ({ page }) => {
+  await page.goto('/');
+  const sections = await page.evaluate(() => [...document.querySelectorAll('main section')].map((s) => s.classList[0]));
+  expect(sections).toEqual(['hero', 'points', 'walkthrough', 'join']);
+
+  await expect(page.getByRole('heading', { level: 2, name: en.walkthrough.title })).toBeVisible();
+  await expect(page.getByText(en.walkthrough.note, { exact: true })).toBeVisible();
+
+  const video = walkthroughVideo(page);
+  expect(
+    await video.evaluate((v: HTMLVideoElement) => ({
+      tag: v.tagName,
+      controls: v.controls,
+      playsInline: v.playsInline,
+      preload: v.getAttribute('preload'),
+      autoplay: v.autoplay,
+      muted: v.muted || v.defaultMuted,
+      loop: v.loop,
+      src: new URL(v.src).pathname,
+      poster: new URL(v.poster).pathname,
+    })),
+  ).toEqual({
+    tag: 'VIDEO',
+    controls: true,
+    playsInline: true,
+    preload: 'none',
+    autoplay: false,
+    muted: false,
+    loop: false,
+    src: VIDEO_PATH,
+    poster: POSTER_PATH,
+  });
+
+  // The files are there, with the right types.
+  for (const [path, type] of [
+    [VIDEO_PATH, 'video/mp4'],
+    [POSTER_PATH, 'image/jpeg'],
+  ]) {
+    const res = await page.request.get(path);
+    expect(res.status(), path).toBe(200);
+    expect(res.headers()['content-type'], path).toContain(type);
+  }
+
+  // Phone: the full column (390 minus 20px padding each side). Desktop: about 360px, centred.
+  for (const [viewport, width] of [
+    [{ width: 390, height: 844 }, 350],
+    [{ width: 1280, height: 800 }, 360],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    const b = await box(page);
+    expect(b.width, `width at ${viewport.width}`).toBeCloseTo(width, 0);
+    expect(b.height / b.width, `9:16 at ${viewport.width}`).toBeCloseTo(16 / 9, 2);
+    expect(b.x + b.width / 2, `centred at ${viewport.width}`).toBeCloseTo(viewport.width / 2, 0);
+  }
 });

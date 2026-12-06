@@ -42,6 +42,12 @@ export const en = {
     },
   ],
 
+  walkthrough: {
+    title: 'See how it works',
+    note: '55 seconds · sound on',
+    videoLabel: `${SITE_NAME} walkthrough video`,
+  },
+
   form: {
     title: 'Join early access',
     lead: 'Takes under a minute.',
