@@ -42,3 +42,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # After each deploy: the live site answers 200, its JavaScript holds exactly the Apps Script URL
+  # from src/config.ts, and that script answers a GET with {"ok":true,"service":"bmu-waitlist"}.
+  # GET requests only: it never submits a signup or writes to the sheet. If a step fails, this run
+  # fails and GitHub emails about it.
+  check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Wait for the new version to reach the site
+        run: sleep 30
+      - name: Check the live site and the Apps Script
+        run: node scripts/check-live.mjs

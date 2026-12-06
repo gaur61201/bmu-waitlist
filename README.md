@@ -34,12 +34,16 @@ Google does (redirect to a one-time URL, CORS header, no preflight).
 
 ```sh
 npm run test:unit         # Code.gs and validate.ts against one shared set of cases, plus the mock
-npx playwright install chromium   # once
+npx playwright install chromium webkit   # once (WebKit runs the video tests as an iPhone)
 npm run test:e2e          # builds the site against a test mock (port 8788), serves it on 4322
 npm test                  # both
 npm run check:contrast    # colour pairs from global.css
 npm run check:budget      # each page's HTML + CSS + JS under 50 KB (run after test:e2e or a real build)
+npm run check:live        # the live site: up, right Apps Script URL in its JS, Apps Script answers (GET only)
 ```
+
+After every deploy, GitHub Actions runs `check:live` too (job `check` in `.github/workflows/deploy.yml`).
+It never submits a signup or writes to the sheet. If it fails, the run fails and GitHub emails.
 
 End-to-end screenshots are written to `screenshots/` (git-ignored). Astro allows one preview server
 per project, so stop any running `npm run preview` (`npx astro preview stop`) before `npm run test:e2e`.
